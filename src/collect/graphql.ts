@@ -33,8 +33,23 @@ export interface GraphQLOptions {
   timeoutMs?: number;
 }
 
+/** One entry of a GraphQL response's `errors` array. */
+export interface GraphQLError {
+  message: string;
+  type?: string;
+  path?: (string | number)[];
+}
+
+/**
+ * An error that means the token can't read one resource (an org with SAML SSO the token isn't
+ * authorized for, or no permission), rather than a failed request.
+ */
+export const isAccessError = (e: GraphQLError): boolean => e.type === 'FORBIDDEN' || /SAML/i.test(e.message);
+
+type Tolerate = (e: GraphQLError) => boolean;
+
 type Outcome<T> =
-  | { ok: true; data: T }
+  | { ok: true; data: T; tolerated: GraphQLError[] }
   | { ok: false; cause: string; retry: boolean; waitMs?: number };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
@@ -48,11 +63,25 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * Throws `GraphQLFailure` once retries run out or the failure is permanent.
  */
 export async function graphql<T>(opts: GraphQLOptions): Promise<T> {
+  return (await run<T>(opts, () => false)).data;
+}
+
+/**
+ * Like `graphql`, except that a 200 with non-null `data` whose errors all pass `tolerate`
+ * returns at once, with those errors. Any other error is treated as `graphql` treats it.
+ */
+export async function graphqlTolerant<T>(
+  opts: GraphQLOptions & { tolerate: Tolerate },
+): Promise<{ data: T; tolerated: GraphQLError[] }> {
+  return run<T>(opts, opts.tolerate);
+}
+
+async function run<T>(opts: GraphQLOptions, tolerate: Tolerate): Promise<{ data: T; tolerated: GraphQLError[] }> {
   const retries = opts.retries ?? 3;
   const delayMs = opts.delayMs ?? ((attempt: number) => 2000 * 2 ** (attempt - 1));
   for (let attempt = 1; ; attempt++) {
-    const outcome = await attemptOnce<T>(opts);
-    if (outcome.ok) return outcome.data;
+    const outcome = await attemptOnce<T>(opts, tolerate);
+    if (outcome.ok) return { data: outcome.data, tolerated: outcome.tolerated };
     if (!outcome.retry || attempt > retries) {
       const tries = `${attempt} attempt${attempt === 1 ? '' : 's'}`;
       throw new GraphQLFailure(`GitHub GraphQL request failed after ${tries}: ${outcome.cause}`, attempt);
@@ -61,7 +90,7 @@ export async function graphql<T>(opts: GraphQLOptions): Promise<T> {
   }
 }
 
-async function attemptOnce<T>(opts: GraphQLOptions): Promise<Outcome<T>> {
+async function attemptOnce<T>(opts: GraphQLOptions, tolerate: Tolerate): Promise<Outcome<T>> {
   const timeoutMs = opts.timeoutMs ?? 30000;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,14 +102,14 @@ async function attemptOnce<T>(opts: GraphQLOptions): Promise<Outcome<T>> {
     }, timeoutMs);
   });
   try {
-    return await Promise.race([request<T>(opts, controller.signal), timeout]);
+    return await Promise.race([request<T>(opts, tolerate, controller.signal), timeout]);
   } finally {
     clearTimeout(timer);
   }
 }
 
 /** One request, response body included. Never rejects. */
-async function request<T>(opts: GraphQLOptions, signal: AbortSignal): Promise<Outcome<T>> {
+async function request<T>(opts: GraphQLOptions, tolerate: Tolerate, signal: AbortSignal): Promise<Outcome<T>> {
   const fetchFn = opts.fetch ?? fetch;
   let res: Response;
   try {
@@ -107,15 +136,22 @@ async function request<T>(opts: GraphQLOptions, signal: AbortSignal): Promise<Ou
 
   if (!res.ok) return httpFailure(res, body);
   if (!isObj(body)) return { ok: false, cause: 'response was not JSON', retry: true };
+  const hasData = body.data !== undefined && body.data !== null;
   if (Array.isArray(body.errors) && body.errors.length > 0) {
-    const first: unknown = body.errors[0];
-    const message = isObj(first) && typeof first.message === 'string' ? first.message : 'unknown error';
-    return { ok: false, cause: `GraphQL error: ${message}`, retry: true };
+    const errors = body.errors.map(toGraphQLError);
+    if (hasData && errors.every(tolerate)) return { ok: true, data: body.data as T, tolerated: errors };
+    return { ok: false, cause: `GraphQL error: ${errors[0].message}`, retry: true };
   }
-  if (body.data === undefined || body.data === null) {
-    return { ok: false, cause: 'response had no data', retry: true };
-  }
-  return { ok: true, data: body.data as T };
+  if (!hasData) return { ok: false, cause: 'response had no data', retry: true };
+  return { ok: true, data: body.data as T, tolerated: [] };
+}
+
+function toGraphQLError(x: unknown): GraphQLError {
+  if (!isObj(x)) return { message: 'unknown error' };
+  const e: GraphQLError = { message: typeof x.message === 'string' ? x.message : 'unknown error' };
+  if (typeof x.type === 'string') e.type = x.type;
+  if (Array.isArray(x.path)) e.path = x.path.filter((p): p is string | number => typeof p === 'string' || typeof p === 'number');
+  return e;
 }
 
 function httpFailure(res: Response, body: unknown): Outcome<never> {
