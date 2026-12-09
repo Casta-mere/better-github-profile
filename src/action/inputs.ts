@@ -27,7 +27,8 @@ const list = (raw: string) =>
 
 /**
  * Turn the Action's inputs into a config. `get` behaves like `core.getInput`: '' for an input
- * that was not given. Throws on an empty token, an unknown theme or card, or a bad boolean.
+ * that was not given. Throws on an empty token, an unknown theme or card, a bad boolean, `languages_from` or
+ * `max_lines_per_commit`.
  */
 export function readInputs(get: (name: string) => string): ActionConfig {
   const input = (name: string) => get(name).trim();
@@ -52,6 +53,16 @@ export function readInputs(get: (name: string) => string): ActionConfig {
   const chosen = list(get('cards'));
   for (const card of chosen) if (!theme.cards.includes(card)) throw unknownCard(theme, card);
 
+  const languagesFrom = input('languages_from').toLowerCase() || 'owned';
+  if (languagesFrom !== 'owned' && languagesFrom !== 'authored') {
+    throw new Error(`Input "languages_from" must be owned or authored, got "${get('languages_from')}"`);
+  }
+
+  const maxLines = input('max_lines_per_commit') || '2000';
+  if (!/^[1-9]\d*$/.test(maxLines)) {
+    throw new Error(`Input "max_lines_per_commit" must be a positive whole number, got "${get('max_lines_per_commit')}"`);
+  }
+
   const statKeys = list(get('stats'));
   const stats = statKeys.length > 0 ? checkStats(theme, statKeys) : undefined;
 
@@ -64,6 +75,8 @@ export function readInputs(get: (name: string) => string): ActionConfig {
     includeForks: bool('include_forks', false),
     excludeRepos: list(get('exclude_repos')),
     excludeLangs: list(get('exclude_langs')),
+    languagesFrom,
+    maxLinesPerCommit: Number(maxLines),
     outputDir: input('output_dir').replace(/\/+$/, '') || 'cards',
     telemetry: bool('telemetry', true),
   };

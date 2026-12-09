@@ -1,6 +1,7 @@
 import type { Snapshot } from '../snapshot/types';
-import { graphql, type Fetch } from './graphql';
-import { aggregate, type ProfileData, type ProfileRepo } from './profile';
+import { collectAuthored, type TolerantQuery } from './authored';
+import { graphql, graphqlTolerant, isAccessError, type Fetch } from './graphql';
+import { aggregate, type LanguagesFrom, type ProfileData, type ProfileRepo } from './profile';
 import {
   REPOS_QUERY,
   USER_QUERY,
@@ -15,12 +16,20 @@ export interface CollectOptions {
   token: string;
   includePrivate: boolean;
   includeForks: boolean;
-  /** Repo names, matched case-insensitively. */
+  /** Repo names, or `owner/name`, matched case-insensitively. */
   excludeRepos: string[];
   /** Language names, matched case-insensitively. */
   excludeLangs: string[];
+  /** `authored` weights languages by lines the user added, in any repo they wrote code in. */
+  languagesFrom: LanguagesFrom;
+  /** With `authored`: lines counted per commit at most. */
+  maxLinesPerCommit: number;
   now?: () => Date;
   fetch?: Fetch;
+  /** Warnings for the run log (e.g. repos the token can't read). */
+  warn?: (msg: string) => void;
+  /** Info lines for the run log. Counts only, never names. */
+  info?: (msg: string) => void;
 }
 
 type Query = <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
@@ -28,7 +37,8 @@ type Query = <T>(query: string, variables?: Record<string, unknown>) => Promise<
 /**
  * Fetch everything the cards need, map it to `ProfileData` and `aggregate` it into a
  * `Snapshot`. Private repos count only toward totals: their names never reach the
- * snapshot. Any request failure rejects.
+ * snapshot. Any request failure rejects, except that in `authored` mode repos the token
+ * can't read (SAML SSO, permissions) are skipped with a warning.
  */
 export async function collectSnapshot(opts: CollectOptions): Promise<Snapshot> {
   const now = opts.now ?? (() => new Date());
@@ -49,6 +59,25 @@ export async function collectSnapshot(opts: CollectOptions): Promise<Snapshot> {
     years.push({ year, total: yc.contributionCalendar.totalContributions, restricted: yc.restrictedContributionsCount });
   }
 
+  let authored: ProfileData['authored'];
+  if (opts.languagesFrom === 'authored') {
+    const tolerantQuery: TolerantQuery = (q, variables) =>
+      graphqlTolerant({ token: opts.token, query: q, variables, fetch: opts.fetch, tolerate: isAccessError });
+    authored = await collectAuthored(tolerantQuery, repos, {
+      viewerId: viewer.id,
+      createdAt: viewer.createdAt,
+      years: cc.contributionYears,
+      includePrivate: opts.includePrivate,
+      includeForks: opts.includeForks,
+      excludeRepos: opts.excludeRepos,
+      maxLinesPerCommit: opts.maxLinesPerCommit,
+      warn: opts.warn ?? (() => {}),
+      now,
+    });
+    const lines = sum(authored.map((r) => r.lines));
+    opts.info?.(`Authored languages: ${authored.length} repositories, ${lines} lines counted.`);
+  }
+
   const profile: ProfileData = {
     user: { login: viewer.login, name: viewer.name, createdAt: viewer.createdAt, followers: viewer.followers.totalCount },
     pastYear: {
@@ -62,6 +91,7 @@ export async function collectSnapshot(opts: CollectOptions): Promise<Snapshot> {
     },
     years,
     repos: repos.map(toProfileRepo),
+    authored,
   };
   return aggregate(profile, opts, now());
 }

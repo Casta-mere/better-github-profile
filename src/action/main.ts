@@ -27,7 +27,7 @@ async function main(): Promise<void> {
           theme: cfg.theme,
           debug: (msg) => core.debug(msg),
         }),
-      collect: () => collectSnapshot({ ...cfg, now }),
+      collect: () => collectSnapshot({ ...cfg, now, warn: (msg) => core.warning(msg), info: (msg) => core.info(msg) }),
       readPrev: () => readSnapshot(`${cfg.outputDir}/snapshot.json`, (msg) => core.warning(msg)),
       write: (files) => writeOutputs(files),
       commit: (changed) => commitIfChanged(changed),

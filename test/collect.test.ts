@@ -56,6 +56,17 @@ const json = (status: number, body: unknown) =>
 function fakeGitHub(patchViewer: Record<string, unknown> = {}) {
   const calls: Call[] = [];
   const route = (query: string, v: Vars): unknown => {
+    if (query.includes('search(')) return AUTHORED_SEARCH;
+    if (query.includes('commitContributionsByRepository')) {
+      const repos = v.from === '2025-01-01T00:00:00Z' ? [AUTHORED_PUBLIC] : [];
+      return {
+        data: {
+          viewer: { contributionsCollection: { commitContributionsByRepository: repos.map((repository) => ({ repository })) } },
+          rateLimit: { remaining: 4000 },
+        },
+      };
+    }
+    if (query.includes('history(')) return historyOf(String(v.id), String(v.author));
     if (query.includes('contributionYears')) {
       return { data: { viewer: { ...viewer, ...patchViewer } } };
     }
@@ -84,6 +95,58 @@ function fakeGitHub(patchViewer: Record<string, unknown> = {}) {
   return { fetch, calls, reposCalls: () => calls.filter(isRepos), yearCalls: () => calls.filter(isYear) };
 }
 
+/** Authored mode: an org repo from a PR, someone's public repo from contributions, and one owned repo. */
+const langs = (...ls: [string, string | null, number][]) => ({
+  edges: ls.map(([name, color, size]) => ({ size, node: { name, color } })),
+});
+const AUTHORED_ORG = {
+  id: 'R_org-api',
+  name: 'org-api',
+  owner: { login: 'some-org' },
+  isPrivate: true,
+  isFork: false,
+  languages: langs(['Go', '#00ADD8', 300], ['Shell', '#89e051', 100]),
+};
+const AUTHORED_PUBLIC = {
+  id: 'R_public-lib',
+  name: 'public-lib',
+  owner: { login: 'someone' },
+  isPrivate: false,
+  isFork: false,
+  languages: langs(['Rust', '#dea584', 10]),
+};
+const AUTHORED_SEARCH = {
+  data: {
+    search: {
+      issueCount: 2,
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [{ repository: AUTHORED_ORG }, {}],
+    },
+    rateLimit: { remaining: 4000 },
+  },
+};
+/** Commits per repo id; other repos have none by the viewer. */
+const AUTHORED_LINES: Record<string, number[]> = { 'R_org-api': [400, 5000], 'R_public-lib': [100], 'R_Read-Book': [50] };
+const historyOf = (id: string, author: string) => {
+  const additions = author === viewer.id ? AUTHORED_LINES[id] ?? [] : [];
+  return {
+    data: {
+      node: {
+        defaultBranchRef: {
+          target: {
+            history: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: additions.map((a) => ({ additions: a, parents: { totalCount: 1 } })),
+            },
+          },
+        },
+      },
+      rateLimit: { remaining: 4000 },
+    },
+  };
+};
+const isAuthoredCall = (c: Call) => c.query.includes('search(') || c.query.includes('history(') || c.query.includes('commitContributionsByRepository');
+
 const NOW = new Date('2026-11-06T03:17:00.000Z');
 
 async function collect(overrides: Partial<CollectOptions> = {}, patchViewer?: Record<string, unknown>) {
@@ -94,6 +157,8 @@ async function collect(overrides: Partial<CollectOptions> = {}, patchViewer?: Re
     includeForks: false,
     excludeRepos: [],
     excludeLangs: [],
+    languagesFrom: 'owned',
+    maxLinesPerCommit: 2000,
     now: () => NOW,
     fetch: gh.fetch,
     ...overrides,
@@ -249,6 +314,42 @@ describe('collectSnapshot', () => {
     );
     await expect(collect({ fetch })).rejects.toThrow('cursor');
     expect(fetch.mock.calls.filter(([, init]) => String(init?.body).includes('repositories('))).toHaveLength(1);
+  });
+
+  it('owned mode sends no authored queries', async () => {
+    const { calls } = await collect();
+    expect(calls.filter(isAuthoredCall)).toEqual([]);
+  });
+
+  it('authored mode fills languages from authored lines', async () => {
+    const info = vi.fn();
+    const warn = vi.fn();
+    const { s: owned } = await collect();
+    const { s, calls } = await collect({ languagesFrom: 'authored', maxLinesPerCommit: 2000, info, warn });
+    // org-api: 400 + min(5000, 2000) = 2400 lines, 3:1 Go:Shell; public-lib: 100 Rust; Read-Book: 50 over its mix.
+    const readBook = allNodes.find((n) => n.name === 'Read-Book')!;
+    const rbBytes = sum(readBook.languages.edges.map((e) => e.size));
+    const rb = (lang: string) => (50 * (readBook.languages.edges.find((e) => e.node.name === lang)?.size ?? 0)) / rbBytes;
+    expect(bytesOf(s, 'Go')).toBe(Math.round(1800 + rb('Go')));
+    expect(bytesOf(s, 'Shell')).toBe(Math.round(600 + rb('Shell')));
+    expect(bytesOf(s, 'Rust')).toBe(100);
+    expect(s.languages[0].name).toBe('Go');
+    // Every other part of the snapshot is the same as in owned mode.
+    expect({ ...s, languages: [] }).toEqual({ ...owned, languages: [] });
+    // The viewer's id is the history author; each owned repo is asked once.
+    const history = calls.filter((c) => c.query.includes('history('));
+    for (const c of history) expect(c.variables.author).toBe(viewer.id);
+    expect(new Set(history.map((c) => c.variables.id)).size).toBe(history.length);
+    expect(info).toHaveBeenCalledWith('Authored languages: 3 repositories, 2550 lines counted.');
+    expect(warn).not.toHaveBeenCalled();
+    const json = JSON.stringify(s);
+    for (const name of ['some-org', 'org-api', 'someone', 'public-lib']) expect(json).not.toContain(name);
+  });
+
+  it('authored mode with include_private false drops the private org repo', async () => {
+    const { s, calls } = await collect({ languagesFrom: 'authored', maxLinesPerCommit: 2000, includePrivate: false });
+    expect(calls.filter((c) => c.variables.id === AUTHORED_ORG.id)).toEqual([]);
+    expect(bytesOf(s, 'Rust')).toBe(100);
   });
 
   it('treats an empty display name as missing', async () => {

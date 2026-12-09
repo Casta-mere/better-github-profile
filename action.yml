@@ -19,7 +19,7 @@ inputs:
     description: 'Comma-separated stats, in display order (e.g. stars,followers,allTime). Empty uses the theme''s default. Keys: stars, forks, allTime, pastYear, repos, followers, commits, pullRequests, issues, reviews, private, joined.'
     default: ''
   exclude_repos:
-    description: Comma-separated repository names to leave out (case-insensitive).
+    description: Comma-separated repository names, or owner/name, to leave out (case-insensitive).
     default: ''
   exclude_langs:
     description: Comma-separated languages to leave out (case-insensitive).
@@ -30,6 +30,12 @@ inputs:
   include_private:
     description: Count private work, as totals only. Private repository names are never stored.
     default: 'true'
+  languages_from:
+    description: 'Where Languages card weights come from: owned (bytes of your own repos) or authored (lines you added, in your repos, orgs and PRs).'
+    default: owned
+  max_lines_per_commit:
+    description: With languages_from authored, lines counted per commit at most (stops one-off imports from dominating).
+    default: '2000'
   output_dir:
     description: Directory in the repo for the cards and snapshot.json.
     default: cards
