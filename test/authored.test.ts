@@ -48,6 +48,8 @@ interface Setup {
   /** Repo ids whose history query comes back FORBIDDEN. */
   forbidden?: string[];
   remaining?: number;
+  /** Report `hasNextPage: true` with no cursor on this kind of query. */
+  brokenCursor?: 'search' | 'history';
 }
 
 /** A fake tolerant query that routes by query text, like `fakeGitHub` in collect.test.ts. */
@@ -66,7 +68,10 @@ function fakeQuery(setup: Setup) {
         data: {
           search: {
             issueCount: r.issueCount,
-            pageInfo: { hasNextPage, endCursor: hasNextPage ? String(start + 100) : null },
+            pageInfo:
+              setup.brokenCursor === 'search'
+                ? { hasNextPage: true, endCursor: null }
+                : { hasNextPage, endCursor: hasNextPage ? String(start + 100) : null },
             nodes: page.map((repository) => ({ repository })),
           },
           rateLimit,
@@ -98,7 +103,10 @@ function fakeQuery(setup: Setup) {
             defaultBranchRef: {
               target: {
                 history: {
-                  pageInfo: { hasNextPage, endCursor: hasNextPage ? String(start + 100) : null },
+                  pageInfo:
+                    setup.brokenCursor === 'history'
+                      ? { hasNextPage: true, endCursor: null }
+                      : { hasNextPage, endCursor: hasNextPage ? String(start + 100) : null },
                   nodes: page.map((c) => ({ additions: c.additions, parents: { totalCount: c.parents } })),
                 },
               },
@@ -233,6 +241,28 @@ describe('collectAuthored', () => {
     expect(msg).toMatch(/100 repositories/);
     expect(msg).toMatch(/12 months?/);
     expect(msg).not.toMatch(/acme|z0/);
+  });
+
+  it('throws when the PR search reports a next page without a cursor', async () => {
+    const { result } = run({ brokenCursor: 'search', search: () => ({ issueCount: 1, repos: [node('O1', 'acme', 'api')] }) });
+    await expect(result).rejects.toThrow(/no page cursor/);
+  });
+
+  it('throws when commit history reports a next page without a cursor', async () => {
+    const { result } = run({ brokenCursor: 'history', history: { R1: ones(3) } }, [owned('R1', 'foo')]);
+    await expect(result).rejects.toThrow(/no page cursor/);
+  });
+
+  it('does not fetch history for repos with no language bytes', async () => {
+    const { result, fake } = run(
+      {
+        search: () => ({ issueCount: 2, repos: [node('E1', 'acme', 'empty', { languages: { edges: [] } }), node('N1', 'acme', 'nolangs', { languages: null })] }),
+        history: { E1: ones(5), N1: ones(5), R1: ones(1) },
+      },
+      [owned('R1', 'foo')],
+    );
+    expect((await result).map((r) => r.name)).toEqual(['foo']);
+    expect(fake.historyIds()).toEqual(['R1']);
   });
 
   it('splits the PR search when issueCount > 1000', async () => {

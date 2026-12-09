@@ -20577,8 +20577,8 @@ async function collectAuthored(query, owned, o) {
   const searchAll = async (q, first) => {
     for (let page = first; ; ) {
       for (const n of page.nodes) add(n?.repository);
-      if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return;
-      page = await searchPage(q, page.pageInfo.endCursor);
+      if (!page.pageInfo.hasNextPage) return;
+      page = await searchPage(q, nextCursor(page.pageInfo, "pull requests"));
     }
   };
   const all = await firstPage(PR_QUERY);
@@ -20629,8 +20629,9 @@ async function collectAuthored(query, owned, o) {
     );
   }
   const isExcluded = repoExcluder(o.excludeRepos);
+  const hasLanguages = (r) => (r.languages?.edges ?? []).some((e) => e.size > 0);
   const repos = [...candidates.values()].filter(
-    (r) => (o.includePrivate || !r.isPrivate) && (o.includeForks || !r.isFork) && !isExcluded(r.owner.login, r.name)
+    (r) => (o.includePrivate || !r.isPrivate) && (o.includeForks || !r.isFork) && !isExcluded(r.owner.login, r.name) && hasLanguages(r)
   );
   const linesOf = async (repo) => {
     let lines = 0;
@@ -20647,8 +20648,8 @@ async function collectAuthored(query, owned, o) {
       for (const c of history.nodes) {
         if (c.parents.totalCount <= 1) lines += Math.min(c.additions, o.maxLinesPerCommit);
       }
-      if (!history.pageInfo.hasNextPage || !history.pageInfo.endCursor) return lines;
-      after = history.pageInfo.endCursor;
+      if (!history.pageInfo.hasNextPage) return lines;
+      after = nextCursor(history.pageInfo, "commits");
     }
   };
   const result = [];
@@ -20669,6 +20670,10 @@ async function collectAuthored(query, owned, o) {
   }
   if (skipped > 0 || unreadable > 0) o.warn(skippedMessage(skipped, unreadable));
   return result;
+}
+function nextCursor(pageInfo, what) {
+  if (!pageInfo.endCursor) throw new Error(`GitHub reported more ${what} but returned no page cursor`);
+  return pageInfo.endCursor;
 }
 function skippedMessage(repos, results) {
   const parts = [];

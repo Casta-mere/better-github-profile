@@ -81,8 +81,8 @@ export async function collectAuthored(query: TolerantQuery, owned: RepoNode[], o
   const searchAll = async (q: string, first: PRSearchResponse['search']) => {
     for (let page = first; ; ) {
       for (const n of page.nodes) add(n?.repository);
-      if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return;
-      page = await searchPage(q, page.pageInfo.endCursor);
+      if (!page.pageInfo.hasNextPage) return;
+      page = await searchPage(q, nextCursor(page.pageInfo, 'pull requests'));
     }
   };
 
@@ -139,10 +139,15 @@ export async function collectAuthored(query: TolerantQuery, owned: RepoNode[], o
     );
   }
 
-  // Filter before any history request.
+  // Filter before any history request. A repo with no language bytes would add no weight.
   const isExcluded = repoExcluder(o.excludeRepos);
+  const hasLanguages = (r: AuthoredRepoNode) => (r.languages?.edges ?? []).some((e) => e.size > 0);
   const repos = [...candidates.values()].filter(
-    (r) => (o.includePrivate || !r.isPrivate) && (o.includeForks || !r.isFork) && !isExcluded(r.owner.login, r.name),
+    (r) =>
+      (o.includePrivate || !r.isPrivate) &&
+      (o.includeForks || !r.isFork) &&
+      !isExcluded(r.owner.login, r.name) &&
+      hasLanguages(r),
   );
 
   /** Lines the viewer added to one repo, or `null` when the token can't read it. */
@@ -162,8 +167,8 @@ export async function collectAuthored(query: TolerantQuery, owned: RepoNode[], o
         // More than one parent is a merge: its additions repeat the merged branch.
         if (c.parents.totalCount <= 1) lines += Math.min(c.additions, o.maxLinesPerCommit);
       }
-      if (!history.pageInfo.hasNextPage || !history.pageInfo.endCursor) return lines;
-      after = history.pageInfo.endCursor;
+      if (!history.pageInfo.hasNextPage) return lines;
+      after = nextCursor(history.pageInfo, 'commits');
     }
   };
 
@@ -186,6 +191,15 @@ export async function collectAuthored(query: TolerantQuery, owned: RepoNode[], o
 
   if (skipped > 0 || unreadable > 0) o.warn(skippedMessage(skipped, unreadable));
   return result;
+}
+
+/**
+ * The cursor of the next page. A next page without a cursor would silently truncate the
+ * data, so it fails the run instead (as `fetchRepos` does) and the last good card stays.
+ */
+function nextCursor(pageInfo: { endCursor: string | null }, what: string): string {
+  if (!pageInfo.endCursor) throw new Error(`GitHub reported more ${what} but returned no page cursor`);
+  return pageInfo.endCursor;
 }
 
 /** Counts only: no repo or org name. */
