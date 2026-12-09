@@ -20547,6 +20547,7 @@ var HISTORY_QUERY = `query($id: ID!, $author: ID!, $after: String) {
 
 // src/collect/authored.ts
 var SEARCH_CAP = 1e3;
+var CONTRIBUTION_CAP = 100;
 var MIN_REMAINING = 100;
 var PR_QUERY = "is:pr author:@me";
 async function collectAuthored(query, owned, o) {
@@ -20605,13 +20606,27 @@ async function collectAuthored(query, owned, o) {
       }
     }
   }
-  for (const year of o.years) {
-    const { data, tolerated } = await ask(AUTHORED_YEAR_QUERY, {
-      from: `${year}-01-01T00:00:00Z`,
-      to: `${year}-12-31T23:59:59Z`
-    });
+  const contributions = async (from, to) => {
+    const { data, tolerated } = await ask(AUTHORED_YEAR_QUERY, { from, to });
     unreadable += tolerated.length;
-    for (const c of data.viewer.contributionsCollection.commitContributionsByRepository) add(c?.repository);
+    const found = data.viewer.contributionsCollection.commitContributionsByRepository;
+    for (const c of found) add(c?.repository);
+    return found.length;
+  };
+  let fullMonths = 0;
+  for (const year of o.years) {
+    if (await contributions(`${year}-01-01T00:00:00Z`, `${year}-12-31T23:59:59Z`) < CONTRIBUTION_CAP) continue;
+    for (let month = 1; month <= 12; month++) {
+      const mm = String(month).padStart(2, "0");
+      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const n = await contributions(`${year}-${mm}-01T00:00:00Z`, `${year}-${mm}-${last}T23:59:59Z`);
+      if (n >= CONTRIBUTION_CAP) fullMonths++;
+    }
+  }
+  if (fullMonths > 0) {
+    o.warn(
+      `Commits went to ${CONTRIBUTION_CAP} repositories or more in ${fullMonths} ${fullMonths === 1 ? "month" : "months"}; GitHub lists only ${CONTRIBUTION_CAP} per month, so repositories you pushed to without a pull request may be missed.`
+    );
   }
   const isExcluded = repoExcluder(o.excludeRepos);
   const repos = [...candidates.values()].filter(

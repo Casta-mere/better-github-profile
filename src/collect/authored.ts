@@ -35,6 +35,8 @@ export type TolerantQuery = <T>(
 
 /** GitHub search returns at most this many results per query. */
 const SEARCH_CAP = 1000;
+/** `commitContributionsByRepository` returns at most this many repos per range. */
+const CONTRIBUTION_CAP = 100;
 /** Stop before the hourly GraphQL budget runs out mid-run. */
 const MIN_REMAINING = 100;
 const PR_QUERY = 'is:pr author:@me';
@@ -111,14 +113,30 @@ export async function collectAuthored(query: TolerantQuery, owned: RepoNode[], o
     }
   }
 
-  // Repos from commit contributions: public repos pushed to without a PR.
-  for (const year of o.years) {
-    const { data, tolerated } = await ask<AuthoredYearResponse>(AUTHORED_YEAR_QUERY, {
-      from: `${year}-01-01T00:00:00Z`,
-      to: `${year}-12-31T23:59:59Z`,
-    });
+  // Repos from commit contributions: public repos pushed to without a PR. GitHub returns at
+  // most CONTRIBUTION_CAP repos per range, so a full year is asked again month by month.
+  const contributions = async (from: string, to: string) => {
+    const { data, tolerated } = await ask<AuthoredYearResponse>(AUTHORED_YEAR_QUERY, { from, to });
     unreadable += tolerated.length;
-    for (const c of data.viewer.contributionsCollection.commitContributionsByRepository) add(c?.repository);
+    const found = data.viewer.contributionsCollection.commitContributionsByRepository;
+    for (const c of found) add(c?.repository);
+    return found.length;
+  };
+  let fullMonths = 0;
+  for (const year of o.years) {
+    if ((await contributions(`${year}-01-01T00:00:00Z`, `${year}-12-31T23:59:59Z`)) < CONTRIBUTION_CAP) continue;
+    for (let month = 1; month <= 12; month++) {
+      const mm = String(month).padStart(2, '0');
+      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const n = await contributions(`${year}-${mm}-01T00:00:00Z`, `${year}-${mm}-${last}T23:59:59Z`);
+      if (n >= CONTRIBUTION_CAP) fullMonths++;
+    }
+  }
+  if (fullMonths > 0) {
+    o.warn(
+      `Commits went to ${CONTRIBUTION_CAP} repositories or more in ${fullMonths} ${fullMonths === 1 ? 'month' : 'months'}; ` +
+        `GitHub lists only ${CONTRIBUTION_CAP} per month, so repositories you pushed to without a pull request may be missed.`,
+    );
   }
 
   // Filter before any history request.

@@ -41,6 +41,8 @@ interface Setup {
   search?: (q: string) => { issueCount: number; repos: AuthoredRepoNode[] } | undefined;
   /** Repos from commit contributions, by year. */
   years?: Record<number, AuthoredRepoNode[]>;
+  /** Repos from commit contributions by exact `from`/`to`; overrides `years` when given. */
+  contributions?: (from: string, to: string) => AuthoredRepoNode[];
   /** Commits per repo id; a repo missing here has no default branch. */
   history?: Record<string, Commit[]>;
   /** Repo ids whose history query comes back FORBIDDEN. */
@@ -74,7 +76,9 @@ function fakeQuery(setup: Setup) {
     }
     if (q.includes('commitContributionsByRepository')) {
       const year = Number(String(variables.from).slice(0, 4));
-      const repos = setup.years?.[year] ?? [];
+      const repos = setup.contributions
+        ? setup.contributions(String(variables.from), String(variables.to))
+        : (setup.years?.[year] ?? []);
       return {
         data: { viewer: { contributionsCollection: { commitContributionsByRepository: repos.map((repository) => ({ repository })) } }, rateLimit },
         tolerated: [],
@@ -194,6 +198,41 @@ describe('collectAuthored', () => {
       { from: '2025-01-01T00:00:00Z', to: '2025-12-31T23:59:59Z' },
       { from: '2026-01-01T00:00:00Z', to: '2026-12-31T23:59:59Z' },
     ]);
+  });
+
+  it('splits a contribution year that hits the 100-repo limit by month', async () => {
+    const many = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => node(`${prefix}${i}`, 'someone', `${prefix}${i}`));
+    const { result, fake } = run(
+      {
+        contributions: (from, to) => {
+          if (from === '2025-01-01T00:00:00Z' && to === '2025-12-31T23:59:59Z') return many('Y', 100);
+          if (from === '2025-03-01T00:00:00Z' && to === '2025-03-31T23:59:59Z') return [node('M3', 'someone', 'march-only')];
+          return [];
+        },
+        history: { M3: ones(4), Y0: ones(1) },
+      },
+      [],
+      { years: [2025] },
+    );
+    const repos = await result;
+    const ranges = fake.calls.filter((c) => c.query.includes('commitContributionsByRepository')).map((c) => [c.variables.from, c.variables.to]);
+    expect(ranges).toHaveLength(13);
+    expect(ranges[1]).toEqual(['2025-01-01T00:00:00Z', '2025-01-31T23:59:59Z']);
+    expect(ranges[2]).toEqual(['2025-02-01T00:00:00Z', '2025-02-28T23:59:59Z']);
+    expect(ranges[12]).toEqual(['2025-12-01T00:00:00Z', '2025-12-31T23:59:59Z']);
+    expect(repos.map((r) => r.name).sort()).toEqual(['Y0', 'march-only']);
+  });
+
+  it('warns, with counts only, when a month still hits the 100-repo limit', async () => {
+    const warn = vi.fn();
+    const full = Array.from({ length: 100 }, (_, i) => node(`Z${i}`, 'acme', `z${i}`));
+    const { result } = run({ contributions: () => full }, [], { years: [2025], warn });
+    await result;
+    expect(warn).toHaveBeenCalledTimes(1);
+    const msg = String(warn.mock.calls[0][0]);
+    expect(msg).toMatch(/100 repositories/);
+    expect(msg).toMatch(/12 months?/);
+    expect(msg).not.toMatch(/acme|z0/);
   });
 
   it('splits the PR search when issueCount > 1000', async () => {
