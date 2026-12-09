@@ -249,7 +249,12 @@ function syncControls(): void {
     const control = input.dataset.control;
     if (control === 'theme') input.checked = input.value === setup.theme;
     else if (control === 'readmeFormat') input.checked = input.value === setup.readmeFormat;
-    else if (control === 'includePrivate' || control === 'includeForks' || control === 'telemetry') {
+    else if (
+      control === 'includePrivate' ||
+      control === 'includeForks' ||
+      control === 'authoredLanguages' ||
+      control === 'telemetry'
+    ) {
       input.checked = setup[control];
     }
   }
@@ -257,14 +262,27 @@ function syncControls(): void {
   renderStatChecks();
 }
 
-/** Says whose data the preview shows; the hint is for visitor data, which lacks private repos. */
+/** A line under the preview source. */
+function hintLine(key: 'preview.publicOnly' | 'preview.authoredNote'): HTMLSpanElement {
+  const hint = document.createElement('span');
+  hint.className = 'public-only';
+  hint.textContent = t(key);
+  return hint;
+}
+
+/**
+ * Says whose data the preview shows. Visitor data lacks private repos, and with authored
+ * languages on, the Action counts languages differently from what the preview can draw.
+ */
 function renderPreviewSource(): void {
-  if (!source.visitor) previewSource.replaceChildren(t('preview.sample'));
+  const authored = setup.authoredLanguages ? [hintLine('preview.authoredNote')] : [];
+  if (!source.visitor) previewSource.replaceChildren(t('preview.sample'), ...authored);
   else {
-    const hint = document.createElement('span');
-    hint.className = 'public-only';
-    hint.textContent = t('preview.publicOnly');
-    previewSource.replaceChildren(...nodes('preview.visitor', { user: strong(source.data.user.login) }), hint);
+    previewSource.replaceChildren(
+      ...nodes('preview.visitor', { user: strong(source.data.user.login) }),
+      hintLine('preview.publicOnly'),
+      ...authored,
+    );
   }
 }
 

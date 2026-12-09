@@ -58,6 +58,13 @@ describe('applyControl', () => {
     expect(c).toMatchObject({ includePrivate: false, includeForks: true, telemetry: false });
   });
 
+  it('switches set authoredLanguages', () => {
+    const off = applyControl(DEFAULT_SETUP, 'authoredLanguages', false);
+    expect(off).toEqual({ ...DEFAULT_SETUP, authoredLanguages: false });
+    expect(applyControl(off, 'authoredLanguages', true)).toEqual(DEFAULT_SETUP);
+    expect(() => applyControl(DEFAULT_SETUP, 'authoredLanguages', 'yes')).toThrow(/boolean/);
+  });
+
   it('readmeFormat switches between markdown and picture', () => {
     const md = applyControl(DEFAULT_SETUP, 'readmeFormat', 'markdown');
     expect(md).toEqual({ ...DEFAULT_SETUP, readmeFormat: 'markdown' });

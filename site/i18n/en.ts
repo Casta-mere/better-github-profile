@@ -65,6 +65,9 @@ export const en = {
   'controls.data': 'Data',
   'controls.includePrivate': 'Include private work',
   'controls.includeForks': 'Include forks',
+  'controls.authoredLanguages': 'Count languages from code I wrote (incl. orgs)',
+  'controls.authoredNote':
+    'Weights languages by lines you added in your repos, your organizations and your pull requests. For organizations with SAML SSO, authorize the token for them.',
   'controls.excludeRepos': 'Exclude repos',
   'controls.excludeLangs': 'Exclude languages',
   'controls.listNote': 'Comma-separated.',
@@ -79,6 +82,7 @@ export const en = {
   'preview.dark': 'Dark',
   'preview.sample': 'Sample data',
   'preview.visitor': 'Public data for {user}',
+  'preview.authoredNote': 'The preview shows languages of your own public repos; the Action counts the code you wrote.',
   'preview.publicOnly': "Private repositories can't be seen here, so your card may show more.",
 
   'linksHint.text':

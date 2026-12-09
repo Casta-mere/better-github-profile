@@ -7,12 +7,13 @@ import { DEFAULT_SETUP, TOKEN_HELP, WORKFLOW_PATH, workflowYaml, type SetupConfi
 const setup = (over: Partial<SetupConfig>): SetupConfig => ({ ...DEFAULT_SETUP, ...over });
 
 describe('DEFAULT_SETUP', () => {
-  it('is native, all cards, private on, forks off, nothing excluded, cards/, telemetry on', () => {
+  it('is native, all cards, private on, forks off, authored languages on, nothing excluded, cards/, telemetry on', () => {
     expect(DEFAULT_SETUP).toEqual({
       theme: 'native',
       cards: THEMES.native.cards,
       includePrivate: true,
       includeForks: false,
+      authoredLanguages: true,
       excludeRepos: [],
       excludeLangs: [],
       outputDir: 'cards',
@@ -71,6 +72,14 @@ describe('workflowYaml', () => {
     expect(y).toContain('output_dir: assets/stats');
     expect(y).toContain('telemetry: false');
     expect(y).not.toMatch(/^\s+cards:/m); // ['strip'] is every strip card
+  });
+
+  it('workflowYaml emits languages_from: authored when on, nothing when off', () => {
+    const on = workflowYaml(setup({ authoredLanguages: true, includeForks: true, excludeRepos: ['a'] }));
+    expect(on).toMatch(/^ {10}languages_from: authored$/m);
+    expect(on.indexOf('include_forks: true')).toBeLessThan(on.indexOf('languages_from: authored'));
+    expect(on.indexOf('languages_from: authored')).toBeLessThan(on.indexOf('exclude_repos: a'));
+    expect(workflowYaml(setup({ authoredLanguages: false }))).not.toContain('languages_from');
   });
 
   it('emits cards only when they are a subset of the theme', () => {

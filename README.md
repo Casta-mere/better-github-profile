@@ -55,6 +55,7 @@ jobs:
       - uses: casta-mere/better-github-profile@v1
         with:
           token: ${{ secrets.STATS_TOKEN }}
+          languages_from: authored
 ```
 
 Run it once from the Actions tab, or wait for the daily run. It commits the cards and `cards/snapshot.json`, and later runs commit only when something changed.

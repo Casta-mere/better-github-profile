@@ -94,6 +94,15 @@
               <span class="track" aria-hidden="true"></span>
               <span data-i18n="controls.includeForks">Include forks</span>
             </label>
+            <label class="switch">
+              <input type="checkbox" role="switch" name="authoredLanguages" data-control="authoredLanguages" checked />
+              <span class="track" aria-hidden="true"></span>
+              <span data-i18n="controls.authoredLanguages">Count languages from code I wrote (incl. orgs)</span>
+            </label>
+            <p class="note" data-i18n="controls.authoredNote">
+              Weights languages by lines you added in your repos, your organizations and your pull requests. For
+              organizations with SAML SSO, authorize the token for them.
+            </p>
             <label class="field">
               <span data-i18n="controls.excludeRepos">Exclude repos</span>
               <input type="text" name="excludeRepos" data-control="excludeRepos" placeholder="dotfiles, old-site" spellcheck="false" />
