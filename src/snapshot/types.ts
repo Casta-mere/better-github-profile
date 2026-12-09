@@ -25,7 +25,7 @@ export interface Snapshot {
     private: number;
   };
   calendar: { weeks: number[] }; // weekly totals, oldest→newest (usually 53; never assume a fixed length)
-  languages: { name: string; color: string | null; bytes: number }[]; // bytes desc
+  languages: { name: string; color: string | null; bytes: number }[]; // bytes desc; in `authored` mode, estimated lines the user added
 }
 
 export type ThemeName = 'native' | 'strip';

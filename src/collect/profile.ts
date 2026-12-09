@@ -17,6 +17,23 @@ export interface ProfileRepo {
   languages: { name: string; color: string | null; bytes: number }[];
 }
 
+/** Where the Languages card's weights come from. */
+export type LanguagesFrom = 'owned' | 'authored';
+
+/**
+ * A repo the user committed to, in any owner's account (the user's, an org's, someone
+ * else's). Only the Action fills it; its names never reach the snapshot.
+ */
+export interface AuthoredRepo {
+  owner: string;
+  name: string;
+  isPrivate: boolean;
+  isFork: boolean;
+  languages: { name: string; color: string | null; bytes: number }[];
+  /** Lines the user added on the default branch: capped per commit, merges excluded. */
+  lines: number;
+}
+
 export interface ProfileData {
   user: { login: string; name: string | null; createdAt: string; followers: number };
   /** GitHub's rolling past year. `weeks` holds weekly totals, oldest first. */
@@ -24,15 +41,19 @@ export interface ProfileData {
   /** One entry per contribution year, for all-time. */
   years: { year: number; total: number; restricted: number }[];
   repos: ProfileRepo[];
+  /** Repos the user wrote code in, for `languagesFrom: 'authored'`. Absent on the site. */
+  authored?: AuthoredRepo[];
 }
 
 export interface AggregateOptions {
   includePrivate: boolean;
   includeForks: boolean;
-  /** Repo names, matched case-insensitively. */
+  /** Repo names, or `owner/name`, matched case-insensitively. */
   excludeRepos: string[];
   /** Language names, matched case-insensitively. */
   excludeLangs: string[];
+  /** Absent means `'owned'`. `'authored'` without `ProfileData.authored` falls back to owned. */
+  languagesFrom?: LanguagesFrom;
 }
 
 const TOP_REPOS = 6;
@@ -42,11 +63,14 @@ const TOP_REPOS = 6;
  * their names never reach the snapshot.
  */
 export function aggregate(p: ProfileData, o: AggregateOptions, now: Date): Snapshot {
-  const excluded = lowerSet(o.excludeRepos);
-  const repos = p.repos.filter(
-    (r) =>
-      (o.includeForks || !r.isFork) && (o.includePrivate || !r.isPrivate) && !excluded.has(r.name.toLowerCase()),
-  );
+  const isExcluded = repoExcluder(o.excludeRepos);
+  const keep = (r: { isFork: boolean; isPrivate: boolean }) => (o.includeForks || !r.isFork) && (o.includePrivate || !r.isPrivate);
+  const repos = p.repos.filter((r) => keep(r) && !isExcluded(p.user.login, r.name));
+  const excludedLangs = lowerSet(o.excludeLangs);
+  const languages =
+    o.languagesFrom === 'authored' && p.authored
+      ? authoredTotals(p.authored.filter((r) => keep(r) && !isExcluded(r.owner, r.name)), excludedLangs)
+      : languageTotals(repos, excludedLangs);
 
   // Without private work, take out what the token can't see. This removes private
   // contributions only for a read:user token; see the README's privacy section.
@@ -78,7 +102,7 @@ export function aggregate(p: ProfileData, o: AggregateOptions, now: Date): Snaps
       private: o.includePrivate ? p.pastYear.restricted : 0,
     },
     calendar: { weeks: [...p.pastYear.weeks] },
-    languages: languageTotals(repos, lowerSet(o.excludeLangs)),
+    languages,
   };
 }
 
@@ -105,7 +129,42 @@ function languageTotals(repos: ProfileRepo[], excluded: Set<string>): Snapshot['
       }
     }
   }
-  return [...totals.values()].sort((a, b) => b.bytes - a.bytes || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return [...totals.values()].sort(byBytesThenName);
+}
+
+/**
+ * Spread each repo's lines over its language mix in proportion to bytes, sum per language,
+ * round, and drop zeros. Same order as `languageTotals`.
+ */
+function authoredTotals(repos: AuthoredRepo[], excluded: Set<string>): Snapshot['languages'] {
+  const totals = new Map<string, { name: string; color: string | null; bytes: number }>();
+  for (const repo of repos) {
+    const repoBytes = sum(repo.languages.map((l) => l.bytes));
+    if (repoBytes <= 0) continue;
+    for (const { name, color, bytes } of repo.languages) {
+      if (excluded.has(name.toLowerCase())) continue;
+      const weight = (repo.lines * bytes) / repoBytes;
+      const entry = totals.get(name);
+      if (!entry) totals.set(name, { name, color, bytes: weight });
+      else {
+        entry.bytes += weight;
+        entry.color ??= color;
+      }
+    }
+  }
+  return [...totals.values()]
+    .map((l) => ({ ...l, bytes: Math.round(l.bytes) }))
+    .filter((l) => l.bytes > 0)
+    .sort(byBytesThenName);
+}
+
+const byBytesThenName = (a: { name: string; bytes: number }, b: { name: string; bytes: number }) =>
+  b.bytes - a.bytes || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+/** An entry with `/` matches `owner/name`; one without matches the name under any owner. */
+function repoExcluder(entries: string[]): (owner: string, name: string) => boolean {
+  const set = lowerSet(entries);
+  return (owner, name) => set.has(name.toLowerCase()) || set.has(`${owner}/${name}`.toLowerCase());
 }
 
 const lowerSet = (xs: string[]) => new Set(xs.map((x) => x.toLowerCase()));
@@ -133,12 +192,21 @@ const isRepo = (x: unknown) =>
   isStrOrNull(x.language) &&
   arrayOf(x.languages, isLanguage);
 
+const isAuthoredRepo = (x: unknown) =>
+  isObj(x) &&
+  isStr(x.owner) &&
+  isStr(x.name) &&
+  isBool(x.isPrivate) &&
+  isBool(x.isFork) &&
+  isNum(x.lines) &&
+  arrayOf(x.languages, isLanguage);
+
 const isYear = (x: unknown) => isObj(x) && allNums(x, ['year', 'total', 'restricted']);
 
 /** Structural check of data from the network or storage: every field present with the right type. */
 export function validateProfileData(x: unknown): x is ProfileData {
   if (!isObj(x)) return false;
-  const { user, pastYear, years, repos } = x;
+  const { user, pastYear, years, repos, authored } = x;
   return (
     isObj(user) &&
     isStr(user.login) &&
@@ -149,6 +217,7 @@ export function validateProfileData(x: unknown): x is ProfileData {
     allNums(pastYear, ['total', 'restricted', 'commits', 'pullRequests', 'issues', 'reviews']) &&
     arrayOf(pastYear.weeks, isNum) &&
     arrayOf(years, isYear) &&
-    arrayOf(repos, isRepo)
+    arrayOf(repos, isRepo) &&
+    (authored === undefined || arrayOf(authored, isAuthoredRepo))
   );
 }
