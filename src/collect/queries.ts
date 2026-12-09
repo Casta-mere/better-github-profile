@@ -5,6 +5,7 @@
 
 export const USER_QUERY = `query {
   viewer {
+    id
     login
     name
     createdAt
@@ -41,7 +42,9 @@ export const REPOS_QUERY = `query($after: String, $isFork: Boolean, $privacy: Re
     ) {
       pageInfo { hasNextPage endCursor }
       nodes {
+        id
         name
+        owner { login }
         isFork
         isPrivate
         stargazerCount
@@ -65,8 +68,104 @@ export const YEAR_QUERY = `query($from: DateTime!, $to: DateTime!) {
   }
 }`;
 
+const AUTHORED_REPO_FIELDS = `id
+      name
+      owner { login }
+      isPrivate
+      isFork
+      languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
+        edges { size node { name color } }
+      }`;
+
+/**
+ * The viewer's pull requests, 100 per page; `$q` is `is:pr author:@me`, plus a `created:`
+ * range when the results are split. GitHub returns at most 1000 results per search.
+ */
+export const PR_SEARCH_QUERY = `query($q: String!, $after: String) {
+  search(type: ISSUE, query: $q, first: 100, after: $after) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on PullRequest {
+        repository {
+          ${AUTHORED_REPO_FIELDS}
+        }
+      }
+    }
+  }
+  rateLimit { remaining }
+}`;
+
+/** Repos the viewer committed to in one year; `from`/`to` as in `YEAR_QUERY`. */
+export const AUTHORED_YEAR_QUERY = `query($from: DateTime!, $to: DateTime!) {
+  viewer {
+    contributionsCollection(from: $from, to: $to) {
+      commitContributionsByRepository(maxRepositories: 100) {
+        repository {
+          ${AUTHORED_REPO_FIELDS}
+        }
+      }
+    }
+  }
+  rateLimit { remaining }
+}`;
+
+/** The viewer's commits on a repo's default branch, 100 per page. */
+export const HISTORY_QUERY = `query($id: ID!, $author: ID!, $after: String) {
+  node(id: $id) {
+    ... on Repository {
+      defaultBranchRef {
+        target {
+          ... on Commit {
+            history(first: 100, after: $after, author: { id: $author }) {
+              pageInfo { hasNextPage endCursor }
+              nodes { additions parents { totalCount } }
+            }
+          }
+        }
+      }
+    }
+  }
+  rateLimit { remaining }
+}`;
+
+export interface RateLimit {
+  rateLimit: { remaining: number } | null;
+}
+
+export interface PRSearchResponse extends RateLimit {
+  search: {
+    issueCount: number;
+    pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    /** `null` where the token can't read the PR; `{}` for a non-PR result. */
+    nodes: ({ repository?: AuthoredRepoNode | null } | null)[];
+  };
+}
+
+export interface AuthoredYearResponse extends RateLimit {
+  viewer: {
+    contributionsCollection: {
+      commitContributionsByRepository: ({ repository: AuthoredRepoNode | null } | null)[];
+    };
+  };
+}
+
+export interface HistoryResponse extends RateLimit {
+  node: {
+    defaultBranchRef?: {
+      target: {
+        history?: {
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+          nodes: { additions: number; parents: { totalCount: number } }[];
+        };
+      } | null;
+    } | null;
+  } | null;
+}
+
 export interface UserResponse {
   viewer: {
+    id: string;
     login: string;
     name: string | null;
     createdAt: string;
@@ -86,14 +185,20 @@ export interface UserResponse {
   };
 }
 
-export interface RepoNode {
+/** What authored mode needs to know about any repo, whoever owns it. */
+export interface AuthoredRepoNode {
+  id: string;
   name: string;
+  owner: { login: string };
   isFork: boolean;
   isPrivate: boolean;
+  languages: { edges: { size: number; node: { name: string; color: string | null } }[] } | null;
+}
+
+export interface RepoNode extends AuthoredRepoNode {
   stargazerCount: number;
   forkCount: number;
   primaryLanguage: { name: string } | null;
-  languages: { edges: { size: number; node: { name: string; color: string | null } }[] } | null;
 }
 
 export interface ReposResponse {

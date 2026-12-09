@@ -162,7 +162,7 @@ const byBytesThenName = (a: { name: string; bytes: number }, b: { name: string; 
   b.bytes - a.bytes || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 /** An entry with `/` matches `owner/name`; one without matches the name under any owner. */
-function repoExcluder(entries: string[]): (owner: string, name: string) => boolean {
+export function repoExcluder(entries: string[]): (owner: string, name: string) => boolean {
   const set = lowerSet(entries);
   return (owner, name) => set.has(name.toLowerCase()) || set.has(`${owner}/${name}`.toLowerCase());
 }
