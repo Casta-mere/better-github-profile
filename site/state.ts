@@ -3,7 +3,7 @@ import type { ReadmeFormat, SetupConfig } from '../src/snippets/index';
 import type { ThemeName } from '../src/snapshot/types';
 
 /** Switch controls: their value is the checkbox state. */
-const SWITCHES = ['includePrivate', 'includeForks', 'telemetry'] as const;
+const SWITCHES = ['includePrivate', 'includeForks', 'authoredLanguages', 'telemetry'] as const;
 /** Comma-separated text inputs. */
 const LISTS = ['excludeRepos', 'excludeLangs'] as const;
 
@@ -34,7 +34,7 @@ function splitList(value: string): string[] {
 /**
  * The selector page's reducer: one control change → the next setup. Controls are
  * `theme`, `card:<name>` (checkbox), the switches `includePrivate` / `includeForks` /
- * `telemetry`, the text inputs `excludeRepos` / `excludeLangs`, `readmeFormat`
+ * `authoredLanguages` / `telemetry`, the text inputs `excludeRepos` / `excludeLangs`, `readmeFormat`
  * (`picture` or `markdown`), and `stats` (the chosen stat keys, comma-separated, in order).
  *
  * Switching theme selects all of the new theme's cards and its default stats. Cards stay in

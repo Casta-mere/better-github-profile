@@ -60,6 +60,8 @@ export const zhCN: Messages = {
   'controls.data': '数据',
   'controls.includePrivate': '包含私有仓库',
   'controls.includeForks': '包含复刻仓库',
+  'controls.authoredLanguages': '按我写的代码统计语言（含组织仓库）',
+  'controls.authoredNote': '按你在自己的仓库、所属组织和提过 PR 的仓库中新增的行数统计语言。开启了 SAML SSO 的组织，需要为 token 授权。',
   'controls.excludeRepos': '排除仓库',
   'controls.excludeLangs': '排除语言',
   'controls.listNote': '用逗号分隔。',
@@ -73,6 +75,7 @@ export const zhCN: Messages = {
   'preview.dark': '深色',
   'preview.sample': '示例数据',
   'preview.visitor': '{user} 的公开数据',
+  'preview.authoredNote': '预览显示的是你自己公开仓库的语言；Action 会按你写的代码统计。',
   'preview.publicOnly': '这里无法看到私有仓库，你的实际卡片数字可能更高。',
 
   'linksHint.text': '请先填写{link}：这些步骤中的链接会直接打开你的主页仓库，找到仓库后即可使用。',
