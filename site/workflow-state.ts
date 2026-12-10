@@ -1,4 +1,4 @@
-import { WORKFLOW_PATH } from '../src/snippets/index';
+import { compareVersions, CURRENT_VERSION, normalizeWorkflow, optionsSince, WORKFLOW_PATH } from '../src/snippets/index';
 import { badBody, fields, get, guard, type Fetch, type Trouble } from './check';
 
 /**
@@ -32,22 +32,17 @@ export function fetchWorkflowFile(user: string, fetch: Fetch): Promise<WorkflowF
   });
 }
 
-/** Line endings as `\n`, without trailing whitespace on each line or at the end. */
-const normalize = (yaml: string) =>
-  yaml
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .join('\n')
-    .trimEnd();
-
-/** Whether the committed workflow already says what the generated one says, ignoring editor noise. */
+/** Whether the committed workflow already says what the generated one says, ignoring editor noise and the stamp. */
 export function compareWorkflow(current: string, generated: string): 'same' | 'different' {
-  return normalize(current) === normalize(generated) ? 'same' : 'different';
+  return normalizeWorkflow(current) === normalizeWorkflow(generated) ? 'same' : 'different';
 }
 
-/** What step 2 offers: `checking` (nothing yet), Add (`missing`), Update (`different`), nothing (`same`), or both (`trouble`). */
-export type WorkflowView = 'checking' | 'missing' | 'same' | 'different' | 'trouble';
+/**
+ * What step 2 offers: `checking` (nothing yet), Add (`missing`), Update (`different`, or
+ * `outdated`: the same settings, written by a version older than options added since), nothing
+ * (`same`), or both (`trouble`).
+ */
+export type WorkflowView = 'checking' | 'missing' | 'same' | 'outdated' | 'different' | 'trouble';
 
 export interface WorkflowViewInput {
   /** The last read of the file (kept while a new one runs), a failed repository lookup, or undefined when nothing is known. */
@@ -56,6 +51,8 @@ export interface WorkflowViewInput {
   hasTarget: boolean;
   /** The workflow the page generates now. */
   yaml: string;
+  /** The version that wrote the loaded file (stamped or inferred); null or absent when none was loaded. */
+  fileVersion?: string | null;
 }
 
 /**
@@ -65,10 +62,15 @@ export interface WorkflowViewInput {
  * the same name already exists"). Without a target the links are off anyway, so the step reads
  * as before: `missing`.
  */
-export function workflowView({ file, hasTarget, yaml }: WorkflowViewInput): WorkflowView {
+export function workflowView({ file, hasTarget, yaml, fileVersion = null }: WorkflowViewInput): WorkflowView {
   if (!hasTarget) return 'missing';
   if (file === undefined) return 'checking';
-  if (file.kind === 'found') return compareWorkflow(file.content, yaml);
+  if (file.kind === 'found') {
+    const compared = compareWorkflow(file.content, yaml);
+    // One Update records the new version, so the notice and the tour stop coming back.
+    const old = fileVersion !== null && compareVersions(fileVersion, CURRENT_VERSION) < 0 && optionsSince(fileVersion).length > 0;
+    return compared === 'same' && old ? 'outdated' : compared;
+  }
   return file.kind === 'missing' ? 'missing' : 'trouble';
 }
 
@@ -87,4 +89,25 @@ export interface WorkflowReadInput {
  */
 export function workflowToRead({ owner, file, reading }: WorkflowReadInput): string | null {
   return owner !== null && file === undefined && !reading ? owner : null;
+}
+
+export interface LoadInput {
+  /** The found repository's owner; null when none is found (yet). */
+  owner: string | null;
+  /** What is known about its workflow file. */
+  file: WorkflowFile | undefined;
+  /** The visitor has changed a control since the page loaded or since the last load. */
+  touched: boolean;
+  /** The lowercased owner whose file was last loaded (or offered and declined), or null. */
+  loadedFor: string | null;
+}
+
+/**
+ * Whether to fill the page from the owner's workflow file: `load` it now, `offer` a button (the
+ * visitor already made choices, which a load would overwrite), or `none`. Each owner's file loads
+ * at most once a page session.
+ */
+export function setupToLoad({ owner, file, touched, loadedFor }: LoadInput): 'load' | 'offer' | 'none' {
+  if (owner === null || file?.kind !== 'found' || owner.toLowerCase() === loadedFor) return 'none';
+  return touched ? 'offer' : 'load';
 }

@@ -114,6 +114,35 @@ export const zhCN: Messages = {
   'step1c.valueText': '第 {step} 步创建的令牌',
 
   // Step 2
+  'loaded.fromWorkflow': '已从 {file} 载入你的设置（版本 {version}）。',
+  'loaded.whatsNew': '新功能（{count}）',
+  'loaded.skipped': '以下内容无法识别，已保持原样：{items}。',
+  'loaded.offer': '{user} 已经有工作流了。',
+  'loaded.load': '载入我当前的设置',
+
+  'tour.aria': '新功能',
+  'tour.newIn': '{version} 新增',
+  'tour.count': '{step} / {total}',
+  'tour.skip': '跳过',
+  'tour.back': '上一步',
+  'tour.next': '下一步',
+  'tour.done': '知道了',
+  'tour.finishLabel': '轮到你了',
+  'tour.finishTitle': '新功能就这些',
+  'tour.finishBody': '你的其他设置都已从工作流中读取并保留。更新工作流即可保存这些选择。',
+  'tour.alsoNew': '另外还新增了：',
+  'tour.newBadge': '新',
+  'whatsNew.stats.title': '自选统计项',
+  'whatsNew.stats.body': '选择卡片显示哪些数字，以及显示顺序。以前每张卡片都只能显示固定的几项。',
+  'whatsNew.stats.try': '试一试：勾选“代码审查”。',
+  'whatsNew.preview.title': '实时预览',
+  'whatsNew.preview.body': '这里的卡片用真实数据、和你的工作流相同的代码绘制，所见即所得。',
+  'whatsNew.preview.try': '试一试：改一个统计项，看看卡片的变化。',
+  'whatsNew.authored.title': '按你写的代码统计语言',
+  'whatsNew.authored.body': '语言卡片可以统计你新增的代码行数（包括组织和 PR），而不只是你自己仓库的字节数。你的工作流没有开启，所以这里保持关闭。',
+  'whatsNew.authored.try': '试一试：打开它，看看语言条的变化。',
+  'whatsNew.remembered.title': '你的设置现在会从工作流中自动载入',
+
   'step2.title': '添加工作流',
   'step2.add': '将工作流添加到 {repo}',
   'step2.update': '更新工作流',
@@ -123,10 +152,13 @@ export const zhCN: Messages = {
   'step2.missing': '按钮会打开 GitHub 的新建文件页面，并已填好工作流：点击 {commit} 即可。也可以自行保存为 {path}。',
   'step2.different':
     '{repo} 中已有一个不同的工作流。GitHub 无法预先填好编辑内容：请先复制新的工作流（{copy}），打开{update}，在编辑器中全选并粘贴，然后点击 {commit}。',
+  'step2.outdated':
+    '你的工作流是用 {version} 版设置的，你的设置保持不变。请更新一次，记录下你已看过新功能：先复制新的工作流（{copy}），打开{update}，在编辑器中全选并粘贴，然后点击 {commit}。',
   'step2.same': '✓ 你的工作流已是最新版本。',
   'step2.view': '查看',
   'step2.trouble': '无法检查工作流是否已存在：{trouble}如果已存在，请改为{update}（复制，在编辑器中全选，粘贴，提交）。{retry}',
   'step2.updateIt': '更新现有工作流',
+  'step2.customized': '你的工作流里还有本页面不会生成的改动，例如不同的运行时间或额外的步骤。更新会替换整个文件，粘贴后请把这些改动加回去。',
   'step2.oldCards': '之前主题生成的卡片仍保留在 {dir} 中，可按需删除。',
 
   // Step 3

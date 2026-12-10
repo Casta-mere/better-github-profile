@@ -16,7 +16,7 @@ import {
 } from '../site/i18n/index';
 import { zhCN } from '../site/i18n/zh-CN';
 import { applyControl } from '../site/state';
-import { DEFAULT_SETUP } from '../src/snippets/index';
+import { DEFAULT_SETUP, RELEASES } from '../src/snippets/index';
 
 const KEYS = Object.keys(en) as Key[];
 const sorted = (xs: string[]) => [...xs].sort();
@@ -50,6 +50,15 @@ describe('dictionaries', () => {
     expect(zhUrl.origin).toBe('https://docs.github.com');
     expect(enUrl.pathname.startsWith('/en/')).toBe(true);
     expect(zhUrl.pathname).toBe(enUrl.pathname.replace(/^\/en\//, '/zh/'));
+  });
+
+  it('every highlight has its keys', () => {
+    for (const { highlights } of RELEASES) {
+      for (const { id, target } of highlights) {
+        expect(Object.hasOwn(en, `whatsNew.${id}.title`), id).toBe(true);
+        for (const part of ['body', 'try']) expect(Object.hasOwn(en, `whatsNew.${id}.${part}`), `${id}.${part}`).toBe(target);
+      }
+    }
   });
 
   it('keeps STATS_TOKEN and the scopes as they are spelled in Chinese text', () => {
@@ -268,8 +277,8 @@ describe('index.html', () => {
     }
   });
 
-  it('every en key is used by index.html or main.ts', () => {
-    const main = readFileSync(new URL('../site/main.ts', import.meta.url), 'utf8');
+  it('every en key is used by index.html, main.ts or tour.ts', () => {
+    const main = ['main.ts', 'tour.ts'].map((f) => readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8')).join('\n');
     const used = new Set(translated.map((node) => node.attrs.get('data-i18n')!));
     for (const node of page) for (const pair of (node.attrs.get('data-i18n-attr') ?? '').split(/\s+/)) used.add(pair.split(':')[1] ?? '');
     for (const key of KEYS) expect(used.has(key) || main.includes(`'${key}'`), key).toBe(true);

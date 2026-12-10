@@ -4855,8 +4855,8 @@ var require_util2 = __commonJS({
       }
       return values;
     }
-    function getDecodeSplit(name, list2) {
-      const value = list2.get(name, true);
+    function getDecodeSplit(name, list3) {
+      const value = list3.get(name, true);
       if (value === null) {
         return null;
       }
@@ -12268,9 +12268,9 @@ var require_headers = __commonJS({
       // https://fetch.spec.whatwg.org/#dom-headers-getsetcookie
       getSetCookie() {
         webidl.brandCheck(this, _Headers);
-        const list2 = this.#headersList.cookies;
-        if (list2) {
-          return [...list2];
+        const list3 = this.#headersList.cookies;
+        if (list3) {
+          return [...list3];
         }
         return [];
       }
@@ -12310,8 +12310,8 @@ var require_headers = __commonJS({
       static getHeadersList(o) {
         return o.#headersList;
       }
-      static setHeadersList(o, list2) {
-        o.#headersList = list2;
+      static setHeadersList(o, list3) {
+        o.#headersList = list3;
       }
     };
     var { getHeadersGuard, setHeadersGuard, getHeadersList, setHeadersList } = Headers2;
@@ -13279,13 +13279,13 @@ var require_request2 = __commonJS({
         if (this.signal.aborted) {
           ac.abort(this.signal.reason);
         } else {
-          let list2 = dependentControllerMap.get(this.signal);
-          if (list2 === void 0) {
-            list2 = /* @__PURE__ */ new Set();
-            dependentControllerMap.set(this.signal, list2);
+          let list3 = dependentControllerMap.get(this.signal);
+          if (list3 === void 0) {
+            list3 = /* @__PURE__ */ new Set();
+            dependentControllerMap.set(this.signal, list3);
           }
           const acRef = new WeakRef(ac);
-          list2.add(acRef);
+          list3.add(acRef);
           util.addAbortListener(
             ac.signal,
             buildAbort(acRef)
@@ -19149,6 +19149,10 @@ var require_undici = __commonJS({
   }
 });
 
+// src/action/main.ts
+import { readFile as readFile2 } from "node:fs/promises";
+import { join as join3 } from "node:path";
+
 // node_modules/@actions/core/lib/command.js
 import * as os from "os";
 
@@ -19413,8 +19417,8 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addRaw(text, addEOL = false) {
-    this._buffer += text;
+  addRaw(text2, addEOL = false) {
+    this._buffer += text2;
     return addEOL ? this.addEOL() : this;
   }
   /**
@@ -19510,10 +19514,10 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addHeading(text, level) {
+  addHeading(text2, level) {
     const tag = `h${level}`;
     const allowedTag = ["h1", "h2", "h3", "h4", "h5", "h6"].includes(tag) ? tag : "h1";
-    const element = this.wrap(allowedTag, text);
+    const element = this.wrap(allowedTag, text2);
     return this.addRaw(element).addEOL();
   }
   /**
@@ -19542,9 +19546,9 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addQuote(text, cite) {
+  addQuote(text2, cite) {
     const attrs = Object.assign({}, cite && { cite });
-    const element = this.wrap("blockquote", text, attrs);
+    const element = this.wrap("blockquote", text2, attrs);
     return this.addRaw(element).addEOL();
   }
   /**
@@ -19555,8 +19559,8 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addLink(text, href) {
-    const element = this.wrap("a", text, { href });
+  addLink(text2, href) {
+    const element = this.wrap("a", text2, { href });
     return this.addRaw(element).addEOL();
   }
 };
@@ -20351,6 +20355,9 @@ function error(message2, properties = {}) {
 function warning(message2, properties = {}) {
   issueCommand("warning", toCommandProperties(properties), message2 instanceof Error ? message2.toString() : message2);
 }
+function notice(message2, properties = {}) {
+  issueCommand("notice", toCommandProperties(properties), message2 instanceof Error ? message2.toString() : message2);
+}
 function info(message2) {
   process.stdout.write(message2 + os4.EOL);
 }
@@ -20676,10 +20683,10 @@ function nextCursor(pageInfo, what) {
   return pageInfo.endCursor;
 }
 function skippedMessage(repos, results) {
-  const parts = [];
-  if (repos > 0) parts.push(`${repos} ${repos === 1 ? "repository" : "repositories"}`);
-  if (results > 0) parts.push(`${results} pull request or contribution ${results === 1 ? "result" : "results"}`);
-  return `Skipped ${parts.join(" and ")} that the token can't read (organization SAML SSO or permissions). Authorize the token for those organizations to count them.`;
+  const parts2 = [];
+  if (repos > 0) parts2.push(`${repos} ${repos === 1 ? "repository" : "repositories"}`);
+  if (results > 0) parts2.push(`${results} pull request or contribution ${results === 1 ? "result" : "results"}`);
+  return `Skipped ${parts2.join(" and ")} that the token can't read (organization SAML SSO or permissions). Authorize the token for those organizations to count them.`;
 }
 
 // src/collect/graphql.ts
@@ -21437,9 +21444,9 @@ var css2 = (p) => [
 var SPACE = textWidth(" ", SIZE);
 function section(x, base, value, label, labelFirst = false) {
   const n = escapeXml(value);
-  const text = labelFirst ? `<text x="${num(x)}" y="${base}">${label} <tspan class="n">${n}</tspan></text>` : `<text x="${num(x)}" y="${base}"><tspan class="n">${n}</tspan> <tspan class="m" dx="${LABEL_DX}">${label}</tspan></text>`;
+  const text2 = labelFirst ? `<text x="${num(x)}" y="${base}">${label} <tspan class="n">${n}</tspan></text>` : `<text x="${num(x)}" y="${base}"><tspan class="n">${n}</tspan> <tspan class="m" dx="${LABEL_DX}">${label}</tspan></text>`;
   const width = labelFirst ? textWidth(label, SIZE) + SPACE + textWidth(value, SIZE, true) : textWidth(value, SIZE, true) + SPACE + LABEL_DX + textWidth(label, SIZE);
-  return { text, width };
+  return { text: text2, width };
 }
 function strip(s, o) {
   const p = PRIMER[o.mode];
@@ -21526,7 +21533,7 @@ var MISSING_TOKEN = 'Missing input "token". Create a classic personal access tok
 var list = (raw) => raw.split(",").map((x) => x.trim()).filter((x) => x.length > 0);
 function readInputs(get) {
   const input = (name) => get(name).trim();
-  const bool = (name, fallback) => {
+  const bool2 = (name, fallback) => {
     const v = input(name).toLowerCase();
     if (v === "") return fallback;
     if (v === "true") return true;
@@ -21557,14 +21564,14 @@ function readInputs(get) {
     theme: theme.name,
     cards: chosen.length > 0 ? chosen : void 0,
     stats,
-    includePrivate: bool("include_private", true),
-    includeForks: bool("include_forks", false),
+    includePrivate: bool2("include_private", true),
+    includeForks: bool2("include_forks", false),
     excludeRepos: list(get("exclude_repos")),
     excludeLangs: list(get("exclude_langs")),
     languagesFrom,
     maxLinesPerCommit: Number(maxLines),
     outputDir: input("output_dir").replace(/\/+$/, "") || "cards",
-    telemetry: bool("telemetry", true)
+    telemetry: bool2("telemetry", true)
   };
 }
 
@@ -21685,7 +21692,327 @@ async function sendPing(opts) {
 }
 
 // src/action/version.ts
-var VERSION = true ? "1.0.0" : "dev";
+var VERSION = true ? "1.3.0" : "dev";
+
+// src/snippets/releases.ts
+var RELEASES = [
+  { version: "1.0.0", inputs: [], highlights: [] },
+  {
+    version: "1.1.0",
+    inputs: ["stats"],
+    highlights: [
+      { id: "stats", target: true },
+      { id: "preview", target: true }
+    ]
+  },
+  {
+    version: "1.2.0",
+    inputs: ["languages_from", "max_lines_per_commit"],
+    highlights: [{ id: "authored", target: true }]
+  },
+  { version: "1.3.0", inputs: [], highlights: [{ id: "remembered", target: false }] }
+];
+var CURRENT_VERSION = RELEASES.at(-1).version;
+function parts(v) {
+  const m = /^\s*v?(\d+)\.(\d+)\.(\d+)\s*$/.exec(v);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+}
+function compareVersions(a, b) {
+  const x = parts(a);
+  const y = parts(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+function highlightsSince(version) {
+  return RELEASES.filter((r) => compareVersions(r.version, version) > 0).flatMap(
+    (r) => r.highlights.map((highlight) => ({ version: r.version, highlight }))
+  );
+}
+function optionsSince(version) {
+  return highlightsSince(version).filter(({ highlight }) => highlight.target);
+}
+
+// src/snippets/workflow.ts
+var DEFAULT_SETUP = {
+  theme: "native",
+  cards: [...THEMES.native.cards],
+  includePrivate: true,
+  includeForks: false,
+  authoredLanguages: true,
+  excludeRepos: [],
+  excludeLangs: [],
+  outputDir: "cards",
+  telemetry: true,
+  readmeFormat: "picture",
+  stats: [...THEMES.native.defaultStats]
+};
+function selectedCards(c) {
+  const all = THEMES[c.theme].cards;
+  const chosen = all.filter((card2) => c.cards.includes(card2));
+  return chosen.length > 0 ? chosen : [...all];
+}
+function outputDirOf(c) {
+  return c.outputDir.trim().replace(/\/+$/, "") || DEFAULT_SETUP.outputDir;
+}
+var cleanList = (xs) => xs.map((x) => x.trim()).filter((x) => x.length > 0);
+var PLAIN = /^[A-Za-z0-9_./][A-Za-z0-9_./+#, -]*$/;
+var NOT_A_STRING = /^(?:true|false|yes|no|on|off|y|n|null|~|[-+]?[\d.][\d._]*)$/i;
+function yamlValue(v) {
+  if (PLAIN.test(v) && !/ #|\s$/.test(v) && !NOT_A_STRING.test(v)) return v;
+  return `'${v.replace(/'/g, "''")}'`;
+}
+var STAMP_PREFIX = "# better-github-profile setup: ";
+function stampOf(yaml) {
+  for (const line of yaml.split(/\r\n?|\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith(STAMP_PREFIX)) return trimmed.slice(STAMP_PREFIX.length).trim() || null;
+  }
+  return null;
+}
+function normalizeWorkflow(yaml) {
+  return yaml.replace(/\r\n?/g, "\n").split("\n").map((line) => line.trimEnd()).filter((line) => !line.trim().startsWith(STAMP_PREFIX)).join("\n").replace(/^\n+/, "").trimEnd();
+}
+function workflowYaml(c) {
+  const inputs = [];
+  if (c.theme !== DEFAULT_SETUP.theme) inputs.push(["theme", c.theme]);
+  const cards = selectedCards(c);
+  if (cards.length < THEMES[c.theme].cards.length) inputs.push(["cards", yamlValue(cards.join(","))]);
+  const stats = THEMES[c.theme].defaultStats;
+  if (c.stats.length !== stats.length || c.stats.some((k, i) => k !== stats[i])) {
+    inputs.push(["stats", yamlValue(c.stats.join(","))]);
+  }
+  if (!c.includePrivate) inputs.push(["include_private", "false"]);
+  if (c.includeForks) inputs.push(["include_forks", "true"]);
+  if (c.authoredLanguages) inputs.push(["languages_from", "authored"]);
+  const repos = cleanList(c.excludeRepos);
+  if (repos.length > 0) inputs.push(["exclude_repos", yamlValue(repos.join(","))]);
+  const langs = cleanList(c.excludeLangs);
+  if (langs.length > 0) inputs.push(["exclude_langs", yamlValue(langs.join(","))]);
+  const dir = outputDirOf(c);
+  if (dir !== DEFAULT_SETUP.outputDir) inputs.push(["output_dir", yamlValue(dir)]);
+  if (!c.telemetry) inputs.push(["telemetry", "false"]);
+  return [
+    STAMP_PREFIX + CURRENT_VERSION,
+    "",
+    "name: Profile cards",
+    "",
+    "on:",
+    "  schedule:",
+    "    - cron: '17 3 * * *' # daily, 03:17 UTC",
+    "  workflow_dispatch:",
+    "",
+    "# A manual run and a scheduled run never push at the same time.",
+    "concurrency:",
+    "  group: profile-cards",
+    "  cancel-in-progress: false",
+    "",
+    "jobs:",
+    "  update:",
+    "    runs-on: ubuntu-latest",
+    "    permissions:",
+    "      contents: write",
+    "    steps:",
+    "      - uses: actions/checkout@v7",
+    "      - uses: casta-mere/better-github-profile@v1",
+    "        with:",
+    "          token: ${{ secrets.STATS_TOKEN }}",
+    ...inputs.map(([k, v]) => `          ${k}: ${v}`),
+    ""
+  ].join("\n");
+}
+
+// src/snippets/state.ts
+var SWITCHES = ["includePrivate", "includeForks", "authoredLanguages", "telemetry"];
+var LISTS = ["excludeRepos", "excludeLangs"];
+var README_FORMATS = ["picture", "markdown"];
+var isTheme = (v) => Object.hasOwn(THEMES, v);
+var isStat = (v) => STAT_KEYS.includes(v);
+var isReadmeFormat = (v) => README_FORMATS.includes(v);
+function bool(control, value) {
+  if (typeof value !== "boolean") throw new TypeError(`Control "${control}" takes a boolean`);
+  return value;
+}
+function text(control, value) {
+  if (typeof value !== "string") throw new TypeError(`Control "${control}" takes a string`);
+  return value;
+}
+function splitList(value) {
+  return value.split(/[,，]/).map((x) => x.trim()).filter((x) => x.length > 0);
+}
+function applyControl(c, control, value) {
+  if (control === "theme") {
+    const theme = text(control, value);
+    if (!isTheme(theme)) throw new Error(`Unknown theme "${theme}"; available: ${Object.keys(THEMES).join(", ")}`);
+    return { ...c, theme, cards: [...THEMES[theme].cards], stats: [...THEMES[theme].defaultStats] };
+  }
+  if (control === "stats") {
+    const stats = [...new Set(splitList(text(control, value)).filter(isStat))];
+    return stats.length > 0 && stats.length <= THEMES[c.theme].maxStats ? { ...c, stats } : c;
+  }
+  if (control.startsWith("card:")) {
+    const card2 = control.slice("card:".length);
+    const all = THEMES[c.theme].cards;
+    if (!all.includes(card2)) throw new Error(`Unknown card "${card2}" for theme "${c.theme}"; available: ${all.join(", ")}`);
+    const on = bool(control, value);
+    const cards = all.filter((x) => x === card2 ? on : c.cards.includes(x));
+    return cards.length > 0 ? { ...c, cards } : c;
+  }
+  if (control === "readmeFormat") {
+    const format = text(control, value);
+    if (!isReadmeFormat(format)) {
+      throw new Error(`Unknown README format "${format}"; available: ${README_FORMATS.join(", ")}`);
+    }
+    return { ...c, readmeFormat: format };
+  }
+  for (const key of SWITCHES) if (control === key) return { ...c, [key]: bool(control, value) };
+  for (const key of LISTS) if (control === key) return { ...c, [key]: splitList(text(control, value)) };
+  throw new Error(`Unknown control "${control}"`);
+}
+
+// src/snippets/parse-workflow.ts
+var OUR_STEP = /^(\s*)(-\s+)?uses:\s*['"]?casta-mere\/better-github-profile@/i;
+var KEY_VALUE = /^(\s*)([A-Za-z0-9_-]+)\s*:(?:\s+(.*))?$/;
+var indentOf = (line) => line.length - line.trimStart().length;
+var isNoise = (line) => line.trim() === "" || line.trim().startsWith("#");
+function scalar(raw) {
+  const v = raw.trim();
+  if (v.startsWith("'")) {
+    const m = /^'((?:[^']|'')*)'/.exec(v);
+    if (m) return m[1].replace(/''/g, "'");
+  }
+  if (v.startsWith('"')) {
+    const m = /^"((?:[^"\\]|\\.)*)"/.exec(v);
+    if (m) return m[1].replace(/\\(.)/g, "$1");
+  }
+  return v.replace(/(^|\s+)#.*$/, "").trim();
+}
+function readInputs2(lines) {
+  const at = lines.findIndex((l) => OUR_STEP.test(l));
+  if (at < 0) return null;
+  const m = OUR_STEP.exec(lines[at]);
+  const keyIndent = m[1].length + (m[2]?.length ?? 0);
+  let start = at;
+  if (m[2] === void 0) {
+    while (start > 0 && !(indentOf(lines[start]) < keyIndent && lines[start].trimStart().startsWith("-"))) start--;
+  }
+  const inputs = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (isNoise(line)) continue;
+    if (indentOf(line) < keyIndent) break;
+    if (indentOf(line) !== keyIndent || !/^with\s*:\s*(#.*)?$/.test(line.trim())) continue;
+    for (let j = i + 1; j < lines.length; j++) {
+      const entry = lines[j];
+      if (isNoise(entry)) continue;
+      if (indentOf(entry) <= keyIndent) break;
+      const kv = KEY_VALUE.exec(entry);
+      if (kv) inputs.push([kv[2], scalar(kv[3] ?? "")]);
+    }
+    break;
+  }
+  return inputs;
+}
+function inferVersion(inputKeys) {
+  let version = RELEASES[0].version;
+  for (const r of RELEASES) {
+    if (r.inputs.some((k) => inputKeys.includes(k)) && compareVersions(r.version, version) > 0) version = r.version;
+  }
+  return version;
+}
+var list2 = (v) => v.split(",").map((x) => x.trim()).filter((x) => x.length > 0);
+function parseWorkflow(text2, base) {
+  const inputs = readInputs2(text2.split(/\r\n?|\n/));
+  if (inputs === null) return null;
+  let setup = { ...DEFAULT_SETUP, authoredLanguages: false, readmeFormat: base.readmeFormat };
+  const skipped = [];
+  const skip = (item) => {
+    if (!skipped.includes(item)) skipped.push(item);
+  };
+  const theme = inputs.filter(([k]) => k === "theme").at(-1);
+  if (theme && theme[1] !== "") {
+    if (Object.hasOwn(THEMES, theme[1])) setup = applyControl(setup, "theme", theme[1]);
+    else skip(`theme: ${theme[1]}`);
+  }
+  const bool2 = (key, v, set) => {
+    const b = v.toLowerCase();
+    if (b === "true" || b === "false") set(b === "true");
+    else if (v !== "") skip(`${key}: ${v}`);
+  };
+  for (const [key, v] of inputs) {
+    switch (key) {
+      case "token":
+      case "theme":
+        break;
+      case "cards": {
+        const all = THEMES[setup.theme].cards;
+        const chosen = list2(v);
+        for (const card2 of chosen) if (!all.includes(card2)) skip(`cards: ${card2}`);
+        const cards = all.filter((card2) => chosen.includes(card2));
+        setup = { ...setup, cards: cards.length > 0 ? cards : [...all] };
+        break;
+      }
+      case "stats": {
+        for (const k of list2(v)) if (!STAT_KEYS.includes(k)) skip(`stats: ${k}`);
+        const next = applyControl(setup, "stats", v);
+        const known = list2(v).some((k) => STAT_KEYS.includes(k));
+        if (next === setup && known) skip(`stats: ${v}`);
+        setup = next;
+        break;
+      }
+      case "include_private":
+        bool2(key, v, (b) => setup = { ...setup, includePrivate: b });
+        break;
+      case "include_forks":
+        bool2(key, v, (b) => setup = { ...setup, includeForks: b });
+        break;
+      case "telemetry":
+        bool2(key, v, (b) => setup = { ...setup, telemetry: b });
+        break;
+      case "languages_from": {
+        const from = v.toLowerCase();
+        if (from === "authored" || from === "owned") setup = { ...setup, authoredLanguages: from === "authored" };
+        else if (v !== "") skip(`${key}: ${v}`);
+        break;
+      }
+      case "exclude_repos":
+        setup = applyControl(setup, "excludeRepos", v);
+        break;
+      case "exclude_langs":
+        setup = applyControl(setup, "excludeLangs", v);
+        break;
+      case "output_dir":
+        setup = { ...setup, outputDir: v.replace(/\/+$/, "") || DEFAULT_SETUP.outputDir };
+        break;
+      case "max_lines_per_commit":
+        skip(`${key}: ${v}`);
+        break;
+      default:
+        skip(key);
+    }
+  }
+  const stamp = stampOf(text2);
+  return {
+    stamp,
+    version: stamp ?? inferVersion(inputs.map(([k]) => k)),
+    setup,
+    skipped,
+    customized: normalizeWorkflow(text2) !== normalizeWorkflow(workflowYaml(setup))
+  };
+}
+
+// src/action/whats-new.ts
+var PAGE_URL = "https://casta-mere.github.io/better-github-profile/";
+function whatsNewNotice(workflowText, owner) {
+  const parsed = parseWorkflow(workflowText, DEFAULT_SETUP);
+  if (parsed === null) return null;
+  const n = optionsSince(parsed.version).length;
+  if (n === 0) return null;
+  return `This workflow was set up with version ${parsed.version}; ${n} new option${n === 1 ? "" : "s"} since. See what's new: ${PAGE_URL}?user=${encodeURIComponent(owner)}`;
+}
+function workflowPathFromRef(ref) {
+  const m = /^[^/]+\/[^/]+\/(.+?)@.+$/.exec(ref ?? "");
+  return m ? m[1] : null;
+}
 
 // src/action/main.ts
 var SUMMARY = {
@@ -21693,6 +22020,17 @@ var SUMMARY = {
   unchanged: "Data unchanged since the last run.",
   stale: "Cards re-rendered from the last good snapshot."
 };
+async function noticeWhatsNew() {
+  try {
+    const path4 = workflowPathFromRef(process.env.GITHUB_WORKFLOW_REF);
+    if (path4 === null) return debug("No GITHUB_WORKFLOW_REF: skipping the what's-new notice.");
+    const text2 = await readFile2(join3(process.env.GITHUB_WORKSPACE ?? ".", path4), "utf8");
+    const notice2 = whatsNewNotice(text2, process.env.GITHUB_REPOSITORY_OWNER ?? "");
+    if (notice2 !== null) notice(notice2);
+  } catch (err) {
+    debug(`What's-new notice skipped: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 async function main() {
   try {
     const cfg = readInputs((name) => getInput(name));
@@ -21714,6 +22052,7 @@ async function main() {
       now
     });
     info(`${SUMMARY[result.status]} ${result.committed ? "Committed and pushed." : "Nothing to commit."}`);
+    await noticeWhatsNew();
   } catch (err) {
     setFailed(err instanceof Error ? err.message : String(err));
   }

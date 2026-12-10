@@ -121,6 +121,39 @@ export const en = {
   'step1c.copyNameAria': 'Copy the secret name STATS_TOKEN',
   'step1c.valueText': 'the token from {step}',
 
+  // Settings loaded from the workflow file
+  'loaded.fromWorkflow': 'Loaded your settings from {file} (version {version}).',
+  'loaded.whatsNew': 'What’s new ({count})',
+  'loaded.skipped': 'Left as they were (not understood): {items}.',
+  'loaded.offer': '{user} already has a workflow.',
+  'loaded.load': 'Load my current settings',
+
+  // What's new: the tour over what changed since the version that wrote the workflow
+  'tour.aria': 'What’s new',
+  'tour.newIn': 'New in {version}',
+  'tour.count': '{step} of {total}',
+  'tour.skip': 'Skip tour',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.done': 'Got it',
+  'tour.finishLabel': 'Your turn',
+  'tour.finishTitle': 'That’s everything new',
+  'tour.finishBody': 'Your other settings were kept from your workflow. Update it to keep these choices.',
+  'tour.alsoNew': 'Also new:',
+  'tour.newBadge': 'New',
+  'whatsNew.stats.title': 'Pick your stats',
+  'whatsNew.stats.body': 'Choose which numbers your card shows and in what order. Before, every card showed the same fixed set.',
+  'whatsNew.stats.try': 'Try it: tick “Reviews”.',
+  'whatsNew.preview.title': 'Live preview',
+  'whatsNew.preview.body':
+    'The card here is drawn from real numbers with the same code your workflow runs, so what you see is what you get.',
+  'whatsNew.preview.try': 'Try it: change a stat and watch the card.',
+  'whatsNew.authored.title': 'Languages from code you wrote',
+  'whatsNew.authored.body':
+    'Your Languages card can count the lines you added, including in organizations and pull requests, instead of bytes in repos you own. Off for you, because your workflow didn’t ask for it.',
+  'whatsNew.authored.try': 'Try it: switch it on and watch the bar.',
+  'whatsNew.remembered.title': 'Your settings now load from your workflow',
+
   // Step 2
   'step2.title': 'Add the workflow',
   'step2.add': 'Add workflow to {repo}',
@@ -132,11 +165,15 @@ export const en = {
     'The button opens GitHub’s new-file page with the workflow filled in: click {commit}. Or save it yourself as {path}.',
   'step2.different':
     '{repo} already has a different workflow. GitHub can’t fill in an edit: copy the new workflow ({copy}), open {update}, select all in the editor, paste, then {commit}.',
+  'step2.outdated':
+    'Your workflow was set up with version {version}. Your settings stay as they are. Update it once so it records that you’ve seen what’s new: copy the new workflow ({copy}), open {update}, select all in the editor, paste, then {commit}.',
   'step2.same': '✓ Your workflow is already up to date.',
   'step2.view': 'View it',
   'step2.trouble':
     'Couldn’t check whether the workflow already exists: {trouble} If it does, {update} instead (copy, select all in the editor, paste, commit). {retry}',
   'step2.updateIt': 'update it',
+  'step2.customized':
+    'Your workflow also has edits this page doesn’t make, such as a different schedule or extra steps. Update replaces the whole file, so add them back after pasting.',
   'step2.oldCards': 'Cards from a previous theme stay in {dir}; delete them if you like.',
 
   // Step 3

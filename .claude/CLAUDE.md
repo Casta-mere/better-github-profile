@@ -22,3 +22,5 @@ All AI knowledge files are centralized in [`.agent/`](../.agent/) at the project
   snippet, file names, `STATS_TOKEN`, and GitHub's own button names (e.g.
   **Run workflow**). `test/site-i18n.test.ts` fails when a key is missing or its
   placeholders differ.
+- Every release adds its entry to `src/snippets/releases.ts` (inputs it adds, highlights
+  with en + zh-CN text) and bumps `package.json` to the same version.

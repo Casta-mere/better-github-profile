@@ -17,6 +17,9 @@
   --primary-bg: #1f883d;
   --primary-hover: #1c8139;
   --focus: #0969da;
+  /* The what's-new tour: the dimmed page around the spotlight, and the "New" badge. */
+  --dim: rgb(31 35 40 / 0.55);
+  --new: #8250df;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif, 'Apple Color Emoji',
     'Segoe UI Emoji';
   --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -40,6 +43,8 @@
     --primary-bg: #238636;
     --primary-hover: #29903b;
     --focus: #1f6feb;
+    --dim: rgb(1 4 9 / 0.72);
+    --new: #a371f7;
   }
 }
 
@@ -806,6 +811,32 @@ a[aria-disabled='true']:not(.btn) {
   color: var(--tone);
 }
 
+/* Settings loaded from the workflow: one line under the username. */
+
+.loaded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+
+.loaded .link-button {
+  font-weight: 600;
+}
+
+.loaded-skipped {
+  flex-basis: 100%;
+  color: var(--attention);
+}
+
+.step-body p.customized {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--attention) 8%, transparent);
+  color: var(--fg);
+}
+
 /* Step bodies */
 
 .step-body {
@@ -959,4 +990,165 @@ a[aria-disabled='true']:not(.btn) {
   margin: 32px auto;
   color: var(--fg-muted);
   font-size: 12px;
+}
+
+/* What's new: a "New" badge on what the tour lit, and the tour itself. */
+
+.new-badge {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--new);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: middle;
+}
+
+.new-badge[hidden] {
+  display: none;
+}
+
+.tour-target {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.tour-shade {
+  position: fixed;
+  z-index: 50;
+  background: var(--dim);
+  transition: all 0.3s ease;
+}
+
+.tour-ring {
+  position: fixed;
+  z-index: 51;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent);
+  pointer-events: none;
+  transition: all 0.3s ease;
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 52;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--fg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  transition:
+    top 0.3s,
+    left 0.3s;
+}
+
+.tour-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.tour-head b {
+  color: var(--new);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.tour-dots i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.tour-dots i.on {
+  background: var(--accent);
+}
+
+.tour-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.tour-text {
+  margin-bottom: 12px;
+  color: var(--fg-muted);
+}
+
+.tour-text ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--fg);
+}
+
+.tour-also {
+  margin: 8px 0 0;
+}
+
+.tour-try {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.tour-actions,
+.tour-move {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-move {
+  margin-left: auto;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: none;
+  color: var(--fg-muted);
+}
+
+.btn-blue {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-blue:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+
+@media (max-width: 760px) {
+  .tour-card {
+    top: auto;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-shade,
+  .tour-ring,
+  .tour-card {
+    transition: none;
+  }
 }

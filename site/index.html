@@ -59,6 +59,7 @@
           />
         </div>
         <p id="user-status" class="note user-status" aria-live="polite"></p>
+        <p id="loaded" class="note loaded" aria-live="polite" hidden></p>
       </section>
 
       <div class="layout">
@@ -76,8 +77,8 @@
             <div id="cards" class="checks"></div>
           </fieldset>
 
-          <fieldset class="group">
-            <legend data-i18n="controls.stats">Stats</legend>
+          <fieldset class="group" data-tour="stats">
+            <legend><span data-i18n="controls.stats">Stats</span> <span class="new-badge" data-i18n="tour.newBadge" hidden>New</span></legend>
             <p class="note" data-i18n="controls.statsNote">Tick what to show; drag or use the arrows to reorder.</p>
             <ol id="stats" class="stats"></ol>
           </fieldset>
@@ -94,15 +95,18 @@
               <span class="track" aria-hidden="true"></span>
               <span data-i18n="controls.includeForks">Include forks</span>
             </label>
-            <label class="switch">
-              <input type="checkbox" role="switch" name="authoredLanguages" data-control="authoredLanguages" checked />
-              <span class="track" aria-hidden="true"></span>
-              <span data-i18n="controls.authoredLanguages">Count languages from code I wrote (incl. orgs)</span>
-            </label>
-            <p class="note" data-i18n="controls.authoredNote">
-              Weights languages by lines you added in your repos, your organizations and your pull requests. For
-              organizations with SAML SSO, authorize the token for them.
-            </p>
+            <div class="tour-target" data-tour="authored">
+              <label class="switch">
+                <input type="checkbox" role="switch" name="authoredLanguages" data-control="authoredLanguages" checked />
+                <span class="track" aria-hidden="true"></span>
+                <span data-i18n="controls.authoredLanguages">Count languages from code I wrote (incl. orgs)</span>
+                <span class="new-badge" data-i18n="tour.newBadge" hidden>New</span>
+              </label>
+              <p class="note" data-i18n="controls.authoredNote">
+                Weights languages by lines you added in your repos, your organizations and your pull requests. For
+                organizations with SAML SSO, authorize the token for them.
+              </p>
+            </div>
             <label class="field">
               <span data-i18n="controls.excludeRepos">Exclude repos</span>
               <input type="text" name="excludeRepos" data-control="excludeRepos" placeholder="dotfiles, old-site" spellcheck="false" />
@@ -129,9 +133,9 @@
         </form>
 
         <div class="main-col">
-          <section class="box" aria-labelledby="preview-title">
+          <section class="box" aria-labelledby="preview-title" data-tour="preview">
             <div class="box-header">
-              <h2 id="preview-title" data-i18n="preview.title">Preview</h2>
+              <h2><span id="preview-title" data-i18n="preview.title">Preview</span> <span class="new-badge" data-i18n="tour.newBadge" hidden>New</span></h2>
               <div class="segmented small" role="radiogroup" aria-label="Preview mode" data-i18n-attr="aria-label:preview.modeAria">
                 <label><input type="radio" name="mode" value="light" /><span data-i18n="preview.light">Light</span></label>
                 <label><input type="radio" name="mode" value="dark" /><span data-i18n="preview.dark">Dark</span></label>
@@ -238,7 +242,7 @@
               </div>
             </li>
             <li class="box step">
-              <div class="box-header">
+              <div class="box-header" data-tour="update">
                 <h2><span class="num">2</span><span data-i18n="step2.title">Add the workflow</span></h2>
                 <div class="box-actions">
                   <a
@@ -256,7 +260,7 @@
                     id="workflow-edit"
                     class="btn btn-primary"
                     data-repo-link="workflowEdit"
-                    data-workflow-show="different"
+                    data-workflow-show="different outdated"
                     target="_blank"
                     rel="noopener"
                     hidden
@@ -291,6 +295,17 @@
                     >Copy</strong
                   >), open <strong data-slot="update" data-i18n="step2.update">Update workflow</strong>, select all in the
                   editor, paste, then <strong data-slot="commit">Commit changes</strong>.
+                </p>
+                <p data-workflow-show="outdated" data-i18n="step2.outdated" hidden>
+                  Your workflow was set up with version <span id="workflow-version" data-slot="version">1.0.0</span>. Your
+                  settings stay as they are. Update it once so it records that you’ve seen what’s new: copy the new workflow
+                  (<strong data-slot="copy" data-i18n="copy.button">Copy</strong>), open
+                  <strong data-slot="update" data-i18n="step2.update">Update workflow</strong>, select all in the editor,
+                  paste, then <strong data-slot="commit">Commit changes</strong>.
+                </p>
+                <p id="workflow-customized" class="note customized" data-workflow-show="different" data-i18n="step2.customized" hidden>
+                  Your workflow also has edits this page doesn’t make, such as a different schedule or extra steps. Update
+                  replaces the whole file, so add them back after pasting.
                 </p>
                 <p data-workflow-show="same" class="workflow-same" data-tone="ok" hidden>
                   <span data-i18n="step2.same">✓ Your workflow is already up to date.</span>
@@ -378,6 +393,29 @@
     <footer class="container site-footer" data-i18n="footer">
       The preview renders with the same code the Action runs.
     </footer>
+
+    <div id="tour" class="tour" hidden>
+      <div class="tour-shade"></div>
+      <div class="tour-shade"></div>
+      <div class="tour-shade"></div>
+      <div class="tour-shade"></div>
+      <div id="tour-ring" class="tour-ring"></div>
+      <div id="tour-card" class="tour-card" role="dialog" aria-modal="true" aria-label="What’s new" data-i18n-attr="aria-label:tour.aria">
+        <div class="tour-head"><b id="tour-label"></b><span id="tour-count"></span></div>
+        <div id="tour-dots" class="tour-dots" aria-hidden="true"></div>
+        <div aria-live="polite">
+          <h3 id="tour-title" class="tour-title"></h3>
+          <div id="tour-text" class="tour-text"></div>
+        </div>
+        <div class="tour-actions">
+          <button id="tour-skip" type="button" class="btn btn-ghost"></button>
+          <span class="tour-move">
+            <button id="tour-back" type="button" class="btn"></button>
+            <button id="tour-next" type="button" class="btn btn-blue"></button>
+          </span>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="./main.ts"></script>
   </body>

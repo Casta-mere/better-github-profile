@@ -2,14 +2,20 @@ import { renderCards, STAT_KEYS, THEMES, type StatKey } from '../src/render/inde
 import { aggregate, validateProfileData, type ProfileData } from '../src/collect/profile';
 import type { Mode } from '../src/snapshot/types';
 import {
+  compareVersions,
+  CURRENT_VERSION,
   DEFAULT_SETUP,
+  highlightsSince,
   isGitHubUsername,
+  optionsSince,
   outputDirOf,
+  parseWorkflow,
   profileRepoLinks,
   readmeSnippet,
   tokenUrl,
   WORKFLOW_PATH,
   workflowYaml,
+  type ParsedWorkflow,
   type ProfileRepoLinks,
   type SetupConfig,
 } from '../src/snippets/index';
@@ -29,7 +35,9 @@ import { readLanding, signInUrl, withoutLanding, type AuthOutcome } from './land
 import { acceptProfile, fetchProfile, previewSourceFor, readCachedProfile, writeCachedProfile } from './profile';
 import sample from './sample-profile.json';
 import { applyControl } from './state';
-import { fetchWorkflowFile, workflowToRead, workflowView, type WorkflowFile } from './workflow-state';
+import { startTour } from './tour';
+import { planTour } from './tour-plan';
+import { fetchWorkflowFile, setupToLoad, workflowToRead, workflowView, type WorkflowFile } from './workflow-state';
 
 if (!validateProfileData(sample)) throw new Error('site/sample-profile.json is not valid profile data');
 
@@ -140,6 +148,7 @@ function statRow(k: StatKey): HTMLLIElement {
 /** Takes the chosen stats, in card order; the reducer keeps the old list if this one can't be shown. */
 function setStats(stats: StatKey[]): void {
   setup = applyControl(setup, 'stats', stats.join(','));
+  touched = true;
   render();
 }
 
@@ -307,6 +316,144 @@ function renderPreview(): void {
 }
 
 
+// --- Settings loaded from the workflow file ---
+
+/** The visitor changed a control since the page loaded or since the last load: a load would overwrite their choices. */
+let touched = false;
+/** The lowercased owner whose workflow was loaded last, or null. */
+let loadedFor: string | null = null;
+/** What that load read, or null when nothing was loaded (or the file isn't ours). */
+let loaded: ParsedWorkflow | null = null;
+/** Owners whose file was loaded (or found not to be ours) this page session: each loads at most once. */
+const loadedOwners = new Set<string>();
+/** The found file the banner offers to load, or null. */
+let offer: { owner: string; content: string } | null = null;
+const loadedLine = el('#loaded');
+
+/** The found repository's owner, lowercased, or null. */
+function currentOwner(): string | null {
+  return lookup !== null && lookup !== 'pending' && lookup.kind === 'found' ? lookup.owner.toLowerCase() : null;
+}
+
+/** Fills the page from a parsed workflow file. */
+function loadSetup(parsed: ParsedWorkflow, owner: string): void {
+  setup = parsed.setup;
+  loaded = parsed;
+  loadedFor = owner.toLowerCase();
+  loadedOwners.add(loadedFor);
+  touched = false;
+  offer = null;
+  // The text boxes aren't redrawn on every render (that would fight the typing): fill them now.
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[type="text"][data-control]')) {
+    const control = input.dataset.control;
+    if (control === 'excludeRepos' || control === 'excludeLangs') input.value = setup[control].join(', ');
+  }
+  render();
+  maybeStartTour();
+}
+
+// --- What's new: the tour over what changed since the version that wrote the workflow ---
+
+/** The version whose tour this owner has seen, per lowercased owner. A convenience: blocked storage just shows it again. */
+const seenKey = (owner: string) => `better-github-profile:tour-seen:${owner.toLowerCase()}`;
+/** The tour on screen, or null. */
+let tour: ReturnType<typeof startTour> | null = null;
+/** Highlights the last tour lit: they keep a "New" badge until step 2 reads "same". */
+const badged = new Set<string>();
+
+/** Starts the tour when the loaded file is older than the page and this owner hasn't seen it at this version. */
+function maybeStartTour(): void {
+  if (loaded === null || loadedFor === null || compareVersions(loaded.version, CURRENT_VERSION) >= 0) return;
+  // Only real options start it; untargeted news alone waits for the replay button, which then isn't offered either.
+  if (optionsSince(loaded.version).length === 0) return;
+  let seen: string | null = null;
+  try {
+    seen = localStorage.getItem(seenKey(loadedFor));
+  } catch {
+    // Storage blocked: the tour shows again.
+  }
+  if (seen !== CURRENT_VERSION) runTour();
+}
+
+/** Runs the tour over what's new since the loaded file's version (again, from the banner's button). */
+function runTour(): void {
+  if (loaded === null || loadedFor === null) return;
+  tour?.stop();
+  tour = null;
+  const owner = loadedFor;
+  const steps = planTour(highlightsSince(loaded.version), (id) => {
+    const target = document.querySelector<HTMLElement>(`[data-tour="${id}"]`);
+    return target !== null && target.offsetParent !== null;
+  });
+  if (steps.length === 0) return;
+  tour = startTour(steps, () => {
+    tour = null;
+    try {
+      localStorage.setItem(seenKey(owner), CURRENT_VERSION);
+    } catch {
+      // Storage blocked: the tour shows again next time.
+    }
+    for (const step of steps) if (step.kind === 'spot') badged.add(step.id);
+    renderBadges();
+    document.querySelector<HTMLElement>('#whats-new')?.focus();
+  });
+}
+
+/** The "New" badges, on what the last tour lit, until the workflow is up to date. */
+function renderBadges(): void {
+  for (const badge of document.querySelectorAll<HTMLElement>('.new-badge')) {
+    const id = badge.closest<HTMLElement>('[data-tour]')?.dataset.tour ?? '';
+    badge.hidden = !badged.has(id);
+  }
+}
+
+function textButton(label: string, onClick: () => void, id?: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'link-button';
+  if (id !== undefined) b.id = id;
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** The line under the username: what was loaded from the workflow, or a button to load it. */
+function renderLoaded(): void {
+  const owner = currentOwner();
+  if (loaded !== null && owner !== null && owner === loadedFor) {
+    const count = optionsSince(loaded.version).length;
+    const parts: (string | Node)[] = [
+      ...nodes('loaded.fromWorkflow', { file: code(WORKFLOW_PATH.slice(WORKFLOW_PATH.lastIndexOf('/') + 1)), version: loaded.version }),
+    ];
+    if (count > 0) parts.push(' ', textButton(t('loaded.whatsNew', { count }), () => runTour(), 'whats-new'));
+    if (loaded.skipped.length > 0) {
+      const skipped = document.createElement('span');
+      skipped.className = 'loaded-skipped';
+      skipped.append(...nodes('loaded.skipped', { items: code(loaded.skipped.join(', ')) }));
+      parts.push(skipped);
+    }
+    loadedLine.replaceChildren(...parts);
+    loadedLine.dataset.tone = 'ok';
+    loadedLine.hidden = false;
+  } else if (offer !== null && owner === offer.owner.toLowerCase()) {
+    const { owner: who, content } = offer;
+    loadedLine.replaceChildren(
+      ...nodes('loaded.offer', { user: code(`${who}/${who}`) }),
+      ' ',
+      textButton(t('loaded.load'), () => {
+        const parsed = parseWorkflow(content, setup);
+        if (parsed !== null) loadSetup(parsed, who);
+      }),
+    );
+    loadedLine.dataset.tone = '';
+    loadedLine.hidden = false;
+  } else {
+    loadedLine.hidden = true;
+    loadedLine.replaceChildren();
+  }
+}
+
+
 function renderOutput(): void {
   el('#workflow').textContent = workflowYaml(setup);
   el('#readme').textContent = readmeSnippet(setup);
@@ -327,6 +474,8 @@ document.addEventListener('input', (e) => {
   const input = e.target;
   if (!(input instanceof HTMLInputElement) || !input.dataset.control) return;
   setup = applyControl(setup, input.dataset.control, input.type === 'checkbox' ? input.checked : input.value);
+  // The README format isn't in the workflow, so loading it leaves that choice alone.
+  if (input.dataset.control !== 'readmeFormat') touched = true;
   render();
 });
 
@@ -738,8 +887,19 @@ function renderWorkflowState(): void {
   const { owner, file, reading } = workflowNow();
   const toRead = workflowToRead({ owner, file, reading });
   if (toRead !== null) void loadWorkflowFile(toRead);
+  const owned = owner === null ? null : owner.toLowerCase();
+  const action = setupToLoad({ owner, file, touched, loadedFor: owned !== null && loadedOwners.has(owned) ? owned : null });
+  offer = null;
+  if (action !== 'none' && owner !== null && file?.kind === 'found') {
+    const parsed = parseWorkflow(file.content, setup);
+    if (parsed === null) loadedOwners.add(owner.toLowerCase()); // someone else's workflow: nothing to load
+    else if (action === 'load') return loadSetup(parsed, owner); // renders step 2 again, with the loaded setup
+    else offer = { owner, content: file.content };
+  }
   const target = repoTarget();
-  const view = workflowView({ file, hasTarget: target !== null, yaml: workflowYaml(setup) });
+  const fileVersion = loaded !== null && owned !== null && owned === loadedFor ? loaded.version : null;
+  const view = workflowView({ file, hasTarget: target !== null, yaml: workflowYaml(setup), fileVersion });
+  if (fileVersion !== null) el('#workflow-version').textContent = fileVersion;
   if (view === 'checking') {
     // Add would hit GitHub's "already exists" if the file is there: wait for the answer.
     const add = el<HTMLAnchorElement>('#workflow-new');
@@ -760,6 +920,11 @@ function renderWorkflowState(): void {
   for (const node of document.querySelectorAll<HTMLElement>('[data-workflow-show]')) {
     node.hidden = !(node.dataset.workflowShow ?? '').split(' ').includes(view);
   }
+  // Hand edits (a custom schedule, extra steps) that Update would replace.
+  if (!(loaded?.customized && owned !== null && owned === loadedFor)) el('#workflow-customized').hidden = true;
+  if (view === 'same') badged.clear();
+  renderBadges();
+  renderLoaded();
 }
 
 // --- Step 3: check setup ---
@@ -936,8 +1101,9 @@ for (const radio of langRadios) {
     renderStatChecks();
     renderPreviewSource();
     renderUserStatus();
-    renderRepoLinks();
+    renderRepoLinks(); // and the loaded line
     checkView?.();
+    tour?.relabel();
   });
 }
 
