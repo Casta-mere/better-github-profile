@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Fetch } from '../site/check';
-import { compareWorkflow, fetchWorkflowFile, workflowToRead, workflowView, type WorkflowFile } from '../site/workflow-state';
+import { compareWorkflow, fetchWorkflowFile, setupToLoad, workflowToRead, workflowView, type WorkflowFile } from '../site/workflow-state';
 import { DEFAULT_SETUP, workflowYaml } from '../src/snippets/index';
 
 /** A canned GitHub API answer, or a fetch that throws like a browser does when offline. */
@@ -180,5 +180,37 @@ describe('workflowToRead', () => {
 
   it('reads nothing without a found repository', () => {
     expect(workflowToRead({ owner: null, file: undefined, reading: false })).toBeNull();
+  });
+});
+
+describe('setupToLoad', () => {
+  const found: WorkflowFile = { kind: 'found', content: native };
+  const base = { owner: 'octo', file: found, touched: false, loadedFor: null };
+
+  it('loads a found file the visitor has not touched anything before', () => {
+    expect(setupToLoad(base)).toBe('load');
+  });
+
+  it('offers it when the visitor has changed a control', () => {
+    expect(setupToLoad({ ...base, touched: true })).toBe('offer');
+  });
+
+  it('does nothing for an owner already loaded, whatever the case', () => {
+    expect(setupToLoad({ ...base, owner: 'Octo', loadedFor: 'octo' })).toBe('none');
+    expect(setupToLoad({ ...base, owner: 'Octo', loadedFor: 'octo', touched: true })).toBe('none');
+  });
+
+  it('does nothing without a found file', () => {
+    expect(setupToLoad({ ...base, file: { kind: 'missing' } })).toBe('none');
+    expect(setupToLoad({ ...base, file: undefined })).toBe('none');
+    expect(setupToLoad({ ...base, file: { kind: 'network-error' } })).toBe('none');
+  });
+
+  it('does nothing without an owner', () => {
+    expect(setupToLoad({ ...base, owner: null })).toBe('none');
+  });
+
+  it('loads another owner after one was loaded', () => {
+    expect(setupToLoad({ ...base, loadedFor: 'someone' })).toBe('load');
   });
 });

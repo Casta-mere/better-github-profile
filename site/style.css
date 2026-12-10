@@ -806,6 +806,32 @@ a[aria-disabled='true']:not(.btn) {
   color: var(--tone);
 }
 
+/* Settings loaded from the workflow: one line under the username. */
+
+.loaded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+
+.loaded .link-button {
+  font-weight: 600;
+}
+
+.loaded-skipped {
+  flex-basis: 100%;
+  color: var(--attention);
+}
+
+.step-body p.customized {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--attention) 8%, transparent);
+  color: var(--fg);
+}
+
 /* Step bodies */
 
 .step-body {

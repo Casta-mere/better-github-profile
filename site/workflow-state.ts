@@ -79,3 +79,24 @@ export interface WorkflowReadInput {
 export function workflowToRead({ owner, file, reading }: WorkflowReadInput): string | null {
   return owner !== null && file === undefined && !reading ? owner : null;
 }
+
+export interface LoadInput {
+  /** The found repository's owner; null when none is found (yet). */
+  owner: string | null;
+  /** What is known about its workflow file. */
+  file: WorkflowFile | undefined;
+  /** The visitor has changed a control since the page loaded or since the last load. */
+  touched: boolean;
+  /** The lowercased owner whose file was last loaded (or offered and declined), or null. */
+  loadedFor: string | null;
+}
+
+/**
+ * Whether to fill the page from the owner's workflow file: `load` it now, `offer` a button (the
+ * visitor already made choices, which a load would overwrite), or `none`. Each owner's file loads
+ * at most once a page session.
+ */
+export function setupToLoad({ owner, file, touched, loadedFor }: LoadInput): 'load' | 'offer' | 'none' {
+  if (owner === null || file?.kind !== 'found' || owner.toLowerCase() === loadedFor) return 'none';
+  return touched ? 'offer' : 'load';
+}

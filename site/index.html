@@ -59,6 +59,7 @@
           />
         </div>
         <p id="user-status" class="note user-status" aria-live="polite"></p>
+        <p id="loaded" class="note loaded" aria-live="polite" hidden></p>
       </section>
 
       <div class="layout">
@@ -291,6 +292,10 @@
                     >Copy</strong
                   >), open <strong data-slot="update" data-i18n="step2.update">Update workflow</strong>, select all in the
                   editor, paste, then <strong data-slot="commit">Commit changes</strong>.
+                </p>
+                <p id="workflow-customized" class="note customized" data-workflow-show="different" data-i18n="step2.customized" hidden>
+                  Your workflow also has edits this page doesn’t make, such as a different schedule or extra steps. Update
+                  replaces the whole file, so add them back after pasting.
                 </p>
                 <p data-workflow-show="same" class="workflow-same" data-tone="ok" hidden>
                   <span data-i18n="step2.same">✓ Your workflow is already up to date.</span>

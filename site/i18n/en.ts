@@ -121,6 +121,13 @@ export const en = {
   'step1c.copyNameAria': 'Copy the secret name STATS_TOKEN',
   'step1c.valueText': 'the token from {step}',
 
+  // Settings loaded from the workflow file
+  'loaded.fromWorkflow': 'Loaded your settings from {file} (version {version}).',
+  'loaded.whatsNew': 'What’s new ({count})',
+  'loaded.skipped': 'Left as they were (not understood): {items}.',
+  'loaded.offer': '{user} already has a workflow.',
+  'loaded.load': 'Load my current settings',
+
   // Step 2
   'step2.title': 'Add the workflow',
   'step2.add': 'Add workflow to {repo}',
@@ -137,6 +144,8 @@ export const en = {
   'step2.trouble':
     'Couldn’t check whether the workflow already exists: {trouble} If it does, {update} instead (copy, select all in the editor, paste, commit). {retry}',
   'step2.updateIt': 'update it',
+  'step2.customized':
+    'Your workflow also has edits this page doesn’t make, such as a different schedule or extra steps. Update replaces the whole file, so add them back after pasting.',
   'step2.oldCards': 'Cards from a previous theme stay in {dir}; delete them if you like.',
 
   // Step 3

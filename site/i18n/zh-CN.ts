@@ -114,6 +114,12 @@ export const zhCN: Messages = {
   'step1c.valueText': '第 {step} 步创建的令牌',
 
   // Step 2
+  'loaded.fromWorkflow': '已从 {file} 载入你的设置（版本 {version}）。',
+  'loaded.whatsNew': '新功能（{count}）',
+  'loaded.skipped': '以下内容无法识别，已保持原样：{items}。',
+  'loaded.offer': '{user} 已经有工作流了。',
+  'loaded.load': '载入我当前的设置',
+
   'step2.title': '添加工作流',
   'step2.add': '将工作流添加到 {repo}',
   'step2.update': '更新工作流',
@@ -127,6 +133,7 @@ export const zhCN: Messages = {
   'step2.view': '查看',
   'step2.trouble': '无法检查工作流是否已存在：{trouble}如果已存在，请改为{update}（复制，在编辑器中全选，粘贴，提交）。{retry}',
   'step2.updateIt': '更新现有工作流',
+  'step2.customized': '你的工作流里还有本页面不会生成的改动，例如不同的运行时间或额外的步骤。更新会替换整个文件，粘贴后请把这些改动加回去。',
   'step2.oldCards': '之前主题生成的卡片仍保留在 {dir} 中，可按需删除。',
 
   // Step 3
