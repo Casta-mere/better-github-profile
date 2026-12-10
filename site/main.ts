@@ -2,6 +2,8 @@ import { renderCards, STAT_KEYS, THEMES, type StatKey } from '../src/render/inde
 import { aggregate, validateProfileData, type ProfileData } from '../src/collect/profile';
 import type { Mode } from '../src/snapshot/types';
 import {
+  compareVersions,
+  CURRENT_VERSION,
   DEFAULT_SETUP,
   highlightsSince,
   isGitHubUsername,
@@ -32,6 +34,8 @@ import { readLanding, signInUrl, withoutLanding, type AuthOutcome } from './land
 import { acceptProfile, fetchProfile, previewSourceFor, readCachedProfile, writeCachedProfile } from './profile';
 import sample from './sample-profile.json';
 import { applyControl } from './state';
+import { startTour } from './tour';
+import { planTour } from './tour-plan';
 import { fetchWorkflowFile, setupToLoad, workflowToRead, workflowView, type WorkflowFile } from './workflow-state';
 
 if (!validateProfileData(sample)) throw new Error('site/sample-profile.json is not valid profile data');
@@ -347,8 +351,58 @@ function loadSetup(parsed: ParsedWorkflow, owner: string): void {
   maybeStartTour();
 }
 
-/** Starts the what's-new tour when the loaded file is older than the page. */
-function maybeStartTour(): void {}
+// --- What's new: the tour over what changed since the version that wrote the workflow ---
+
+/** The version whose tour this owner has seen, per lowercased owner. A convenience: blocked storage just shows it again. */
+const seenKey = (owner: string) => `better-github-profile:tour-seen:${owner.toLowerCase()}`;
+/** The tour on screen, or null. */
+let tour: ReturnType<typeof startTour> | null = null;
+/** Highlights the last tour lit: they keep a "New" badge until step 2 reads "same". */
+const badged = new Set<string>();
+
+/** Starts the tour when the loaded file is older than the page and this owner hasn't seen it at this version. */
+function maybeStartTour(): void {
+  if (loaded === null || loadedFor === null || compareVersions(loaded.version, CURRENT_VERSION) >= 0) return;
+  let seen: string | null = null;
+  try {
+    seen = localStorage.getItem(seenKey(loadedFor));
+  } catch {
+    // Storage blocked: the tour shows again.
+  }
+  if (seen !== CURRENT_VERSION) runTour();
+}
+
+/** Runs the tour over what's new since the loaded file's version (again, from the banner's button). */
+function runTour(): void {
+  if (loaded === null || loadedFor === null) return;
+  tour?.stop();
+  tour = null;
+  const owner = loadedFor;
+  const steps = planTour(highlightsSince(loaded.version), (id) => {
+    const target = document.querySelector<HTMLElement>(`[data-tour="${id}"]`);
+    return target !== null && target.offsetParent !== null;
+  });
+  if (steps.length === 0) return;
+  tour = startTour(steps, () => {
+    tour = null;
+    try {
+      localStorage.setItem(seenKey(owner), CURRENT_VERSION);
+    } catch {
+      // Storage blocked: the tour shows again next time.
+    }
+    for (const step of steps) if (step.kind === 'spot') badged.add(step.id);
+    renderBadges();
+    document.querySelector<HTMLElement>('#whats-new')?.focus();
+  });
+}
+
+/** The "New" badges, on what the last tour lit, until the workflow is up to date. */
+function renderBadges(): void {
+  for (const badge of document.querySelectorAll<HTMLElement>('.new-badge')) {
+    const id = badge.closest<HTMLElement>('[data-tour]')?.dataset.tour ?? '';
+    badge.hidden = !badged.has(id);
+  }
+}
 
 function textButton(label: string, onClick: () => void, id?: string): HTMLButtonElement {
   const b = document.createElement('button');
@@ -368,7 +422,7 @@ function renderLoaded(): void {
     const parts: (string | Node)[] = [
       ...nodes('loaded.fromWorkflow', { file: code(WORKFLOW_PATH.slice(WORKFLOW_PATH.lastIndexOf('/') + 1)), version: loaded.version }),
     ];
-    if (count > 0) parts.push(' ', textButton(t('loaded.whatsNew', { count }), () => replayTour(), 'whats-new'));
+    if (count > 0) parts.push(' ', textButton(t('loaded.whatsNew', { count }), () => runTour(), 'whats-new'));
     if (loaded.skipped.length > 0) {
       const skipped = document.createElement('span');
       skipped.className = 'loaded-skipped';
@@ -396,8 +450,6 @@ function renderLoaded(): void {
   }
 }
 
-/** Replays the tour from the banner's button. */
-function replayTour(): void {}
 
 function renderOutput(): void {
   el('#workflow').textContent = workflowYaml(setup);
@@ -865,6 +917,8 @@ function renderWorkflowState(): void {
   }
   // Hand edits (a custom schedule, extra steps) that Update would replace.
   if (!(loaded?.customized && owned !== null && owned === loadedFor)) el('#workflow-customized').hidden = true;
+  if (view === 'same') badged.clear();
+  renderBadges();
   renderLoaded();
 }
 
@@ -1044,6 +1098,7 @@ for (const radio of langRadios) {
     renderUserStatus();
     renderRepoLinks(); // and the loaded line
     checkView?.();
+    tour?.relabel();
   });
 }
 

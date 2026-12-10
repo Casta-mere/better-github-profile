@@ -128,6 +128,32 @@ export const en = {
   'loaded.offer': '{user} already has a workflow.',
   'loaded.load': 'Load my current settings',
 
+  // What's new: the tour over what changed since the version that wrote the workflow
+  'tour.aria': 'What’s new',
+  'tour.newIn': 'New in {version}',
+  'tour.count': '{step} of {total}',
+  'tour.skip': 'Skip tour',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.done': 'Got it',
+  'tour.finishLabel': 'Your turn',
+  'tour.finishTitle': 'That’s everything new',
+  'tour.finishBody': 'Your other settings were kept from your workflow. Update it to keep these choices.',
+  'tour.alsoNew': 'Also new:',
+  'tour.newBadge': 'New',
+  'whatsNew.stats.title': 'Pick your stats',
+  'whatsNew.stats.body': 'Choose which numbers your card shows and in what order. Before, every card showed the same fixed set.',
+  'whatsNew.stats.try': 'Try it: tick “Reviews”.',
+  'whatsNew.preview.title': 'Live preview',
+  'whatsNew.preview.body':
+    'The card here is drawn from real numbers with the same code your workflow runs, so what you see is what you get.',
+  'whatsNew.preview.try': 'Try it: change a stat and watch the card.',
+  'whatsNew.authored.title': 'Languages from code you wrote',
+  'whatsNew.authored.body':
+    'Your Languages card can count the lines you added, including in organizations and pull requests, instead of bytes in repos you own. Off for you, because your workflow didn’t ask for it.',
+  'whatsNew.authored.try': 'Try it: switch it on and watch the bar.',
+  'whatsNew.remembered.title': 'Your settings now load from your workflow',
+
   // Step 2
   'step2.title': 'Add the workflow',
   'step2.add': 'Add workflow to {repo}',
