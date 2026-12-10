@@ -26,7 +26,7 @@ GitHub profile stats cards, built by a GitHub Action in your own repo: correct n
 
 ## Quick start
 
-The [selector page](https://casta-mere.github.io/better-github-profile/) previews the themes and writes the setup for your choices. With the defaults, the setup is these three steps, all in your profile repository (the one named after your username).
+The [selector page](https://casta-mere.github.io/better-github-profile/) previews the themes and writes the setup for your choices. Come back to it with your username and it loads your current settings from your workflow, then shows what's new since your setup. The workflow's first line records which version wrote it. With the defaults, the setup is these three steps, all in your profile repository (the one named after your username).
 
 **1. Token.** Create a classic personal access token with the read:user scope (add the repo scope to include private work) and save it in your profile repository as the Actions secret STATS_TOKEN.
 
