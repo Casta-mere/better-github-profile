@@ -10,3 +10,11 @@ export {
   type ReadmeFormat,
   type SetupConfig,
 } from './workflow';
+export {
+  compareVersions,
+  CURRENT_VERSION,
+  highlightsSince,
+  RELEASES,
+  type Highlight,
+  type Release,
+} from './releases';
