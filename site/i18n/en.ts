@@ -166,7 +166,7 @@ export const en = {
   'step2.different':
     '{repo} already has a different workflow. GitHub can’t fill in an edit: copy the new workflow ({copy}), open {update}, select all in the editor, paste, then {commit}.',
   'step2.outdated':
-    'Your workflow was set up with version {version}. Update it once so it records that you’ve seen what’s new; your settings stay as they are.',
+    'Your workflow was set up with version {version}. Your settings stay as they are. Update it once so it records that you’ve seen what’s new: copy the new workflow ({copy}), open {update}, select all in the editor, paste, then {commit}.',
   'step2.same': '✓ Your workflow is already up to date.',
   'step2.view': 'View it',
   'step2.trouble':

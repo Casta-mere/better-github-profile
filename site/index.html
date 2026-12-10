@@ -297,8 +297,11 @@
                   editor, paste, then <strong data-slot="commit">Commit changes</strong>.
                 </p>
                 <p data-workflow-show="outdated" data-i18n="step2.outdated" hidden>
-                  Your workflow was set up with version <span id="workflow-version" data-slot="version">1.0.0</span>. Update
-                  it once so it records that you’ve seen what’s new; your settings stay as they are.
+                  Your workflow was set up with version <span id="workflow-version" data-slot="version">1.0.0</span>. Your
+                  settings stay as they are. Update it once so it records that you’ve seen what’s new: copy the new workflow
+                  (<strong data-slot="copy" data-i18n="copy.button">Copy</strong>), open
+                  <strong data-slot="update" data-i18n="step2.update">Update workflow</strong>, select all in the editor,
+                  paste, then <strong data-slot="commit">Commit changes</strong>.
                 </p>
                 <p id="workflow-customized" class="note customized" data-workflow-show="different" data-i18n="step2.customized" hidden>
                   Your workflow also has edits this page doesn’t make, such as a different schedule or extra steps. Update
@@ -311,7 +314,7 @@
                   >
                 </p>
                 <p id="workflow-trouble" class="note" data-workflow-show="trouble" hidden></p>
-                <p class="note" data-workflow-show="same outdated different" data-i18n="step2.oldCards" hidden>
+                <p class="note" data-workflow-show="same different" data-i18n="step2.oldCards" hidden>
                   Cards from a previous theme stay in <code data-slot="dir">cards/</code>; delete them if you like.
                 </p>
               </div>

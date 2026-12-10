@@ -152,7 +152,8 @@ export const zhCN: Messages = {
   'step2.missing': '按钮会打开 GitHub 的新建文件页面，并已填好工作流：点击 {commit} 即可。也可以自行保存为 {path}。',
   'step2.different':
     '{repo} 中已有一个不同的工作流。GitHub 无法预先填好编辑内容：请先复制新的工作流（{copy}），打开{update}，在编辑器中全选并粘贴，然后点击 {commit}。',
-  'step2.outdated': '你的工作流是用 {version} 版设置的。请更新一次，记录下你已看过新功能；你的设置保持不变。',
+  'step2.outdated':
+    '你的工作流是用 {version} 版设置的，你的设置保持不变。请更新一次，记录下你已看过新功能：先复制新的工作流（{copy}），打开{update}，在编辑器中全选并粘贴，然后点击 {commit}。',
   'step2.same': '✓ 你的工作流已是最新版本。',
   'step2.view': '查看',
   'step2.trouble': '无法检查工作流是否已存在：{trouble}如果已存在，请改为{update}（复制，在编辑器中全选，粘贴，提交）。{retry}',
