@@ -55,6 +55,7 @@ jobs:
       - uses: casta-mere/better-github-profile@v1
         with:
           token: ${{ secrets.STATS_TOKEN }}
+          languages_from: authored
 ```
 
 Run it once from the Actions tab, or wait for the daily run. It commits the cards and `cards/snapshot.json`, and later runs commit only when something changed.
@@ -80,14 +81,29 @@ Run it once from the Actions tab, or wait for the daily run. It commits the card
 | `theme` | `native` | `native` or `strip`. |
 | `cards` | — | Comma-separated cards to render: `overview` and `languages` for `native`, `strip` for `strip`. Empty renders all of the theme's cards. |
 | `stats` | — | Comma-separated stats, in display order, e.g. `stars,followers,allTime`. Keys: `stars`, `forks`, `allTime`, `pastYear`, `repos`, `followers`, `commits`, `pullRequests`, `issues`, `reviews`, `private`, `joined`. Empty uses the theme's default: `stars,forks,allTime,pastYear,repos` for `native`, `allTime,pastYear,repos,stars,followers` for `strip`. `strip` shows at most 6. |
-| `exclude_repos` | — | Comma-separated repository names to leave out, case-insensitive. |
+| `exclude_repos` | — | Comma-separated repository names, or `owner/name`, to leave out, case-insensitive. A bare name matches that repository under any owner. |
 | `exclude_langs` | — | Comma-separated languages to leave out, case-insensitive. |
 | `include_forks` | `false` | Count forked repositories. |
 | `include_private` | `true` | Count private work, as totals only. See [Privacy](#privacy). |
+| `languages_from` | `owned` | Where the Languages card's weights come from: `owned` (language bytes of your own repositories) or `authored` (lines you added, in your repositories, your organizations' and other people's). See [Authored languages](#authored-languages). |
+| `max_lines_per_commit` | `2000` | With `languages_from: authored`, the most lines one commit can count for, so one-off imports don't dominate. |
 | `output_dir` | `cards` | Directory for the cards and `snapshot.json`. |
 | `telemetry` | `true` | Send the usage ping. See [Privacy](#privacy). |
 
 Each card is written twice, as `<theme>-<card>-light.svg` and `<theme>-<card>-dark.svg`.
+
+### Authored languages
+
+By default the Languages card adds up the language bytes of the repositories you own. With `languages_from: authored` it is weighted by the code you wrote instead, wherever you wrote it:
+
+- **Which repositories:** your own repositories, the repositories of every pull request you opened (organization repositories included, private ones too when the token can read them), and the repositories in your commit contributions. Commits pushed straight to an organization repository where you never opened a pull request are missed.
+- **What counts:** the lines each of your commits added on the default branch, at most `max_lines_per_commit` (default `2000`) per commit, so a one-off import or generated file doesn't swamp the card. Merge commits are skipped, since they repeat the merged branch.
+- **Which language:** a repository's lines are spread over its language mix, in proportion to its language bytes. A Shell script added to a TypeScript repository counts mostly as TypeScript.
+- **Whose commits:** only commits whose author email is linked to your GitHub account.
+- **Organizations with SAML SSO:** authorize the token for the organization (**Configure SSO** next to the token on GitHub). Until then its repositories are skipped with a warning, and the cards are still published.
+- `include_private`, `include_forks`, `exclude_repos` and `exclude_langs` apply as usual. Use `owner/name` in `exclude_repos` to leave out an organization's repository without touching one of yours with the same name.
+
+The card then shows estimated lines rather than bytes; only the percentages are drawn. The run needs a few more requests: one per 100 of your pull requests, and one per 100 of your commits in each repository.
 
 ## How it stays correct
 
@@ -95,7 +111,7 @@ A fetch that fails, or that suddenly reports 0 stars, repositories, contribution
 
 ## Privacy
 
-- Private work is counted as totals only: contributions, stars and language bytes. Private repository names are never stored.
+- Private work is counted as totals only: contributions, stars and language bytes. Organization and private repository names are never stored. With `languages_from: authored`, `snapshot.json` holds only per-language totals, and the run log only counts.
 - `include_private: false` fully hides private contributions only with a token that has just `read:user`. With a `repo`-scoped token, GitHub reports contributions to your own private repos as ordinary contributions, so they stay in the totals. The weekly sparkline is GitHub's contribution calendar as is, which can't be split into private and public either.
 - Besides `api.github.com`, the only call is the usage ping, sent once per run with exactly `{ id, version, theme }`.
 - The `id` is a SHA-256 hash of your repository's ID. That makes it pseudonymous, not anonymous: repo IDs are short integers, so whoever holds the stored ids, in practice the project owner, could work out which repo sent them.

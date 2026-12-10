@@ -47,6 +47,8 @@ describe('README', () => {
       'exclude_langs',
       'include_forks',
       'include_private',
+      'languages_from',
+      'max_lines_per_commit',
       'output_dir',
       'telemetry',
     ]);

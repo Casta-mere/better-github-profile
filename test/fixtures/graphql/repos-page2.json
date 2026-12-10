@@ -5,7 +5,9 @@
         "pageInfo": { "hasNextPage": false, "endCursor": "Y3Vyc29yOnYyOpHOAAAAyA==" },
         "nodes": [
           {
+            "id": "R_Dash-Board",
             "name": "Dash-Board",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 2,
@@ -20,7 +22,9 @@
             }
           },
           {
+            "id": "R_CPP-Ticket",
             "name": "CPP-Ticket",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 2,
@@ -35,7 +39,9 @@
             }
           },
           {
+            "id": "R_Safehome",
             "name": "Safehome",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 1,
@@ -50,7 +56,9 @@
             }
           },
           {
+            "id": "R_fzf_scripts",
             "name": "fzf_scripts",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 1,
@@ -59,7 +67,9 @@
             "languages": { "edges": [{ "size": 14203, "node": { "name": "Shell", "color": "#89e051" } }] }
           },
           {
+            "id": "R_Diary",
             "name": "Diary",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": true,
             "stargazerCount": 0,
@@ -68,7 +78,9 @@
             "languages": { "edges": [] }
           },
           {
+            "id": "R_perl-notes",
             "name": "perl-notes",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 0,

@@ -16,6 +16,8 @@ const cfg: ActionConfig = {
   includeForks: false,
   excludeRepos: [],
   excludeLangs: [],
+  languagesFrom: 'owned',
+  maxLinesPerCommit: 2000,
   theme: 'native',
   outputDir: 'cards',
   telemetry: true,

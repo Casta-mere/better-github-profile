@@ -13,6 +13,8 @@ export interface SetupConfig {
   cards: string[];
   includePrivate: boolean;
   includeForks: boolean;
+  /** Languages weighted by lines the user wrote (incl. orgs and PRs): the Action's `languages_from: authored`. */
+  authoredLanguages: boolean;
   excludeRepos: string[];
   excludeLangs: string[];
   outputDir: string;
@@ -23,12 +25,16 @@ export interface SetupConfig {
   stats: StatKey[];
 }
 
-/** The Action's own defaults (a workflow generated from this has no optional inputs), and `<picture>`. */
+/**
+ * The page's defaults: the Action's defaults, except authored languages, which new setups turn on
+ * (so the default workflow's only optional input is `languages_from: authored`), and `<picture>`.
+ */
 export const DEFAULT_SETUP: SetupConfig = {
   theme: 'native',
   cards: [...THEMES.native.cards],
   includePrivate: true,
   includeForks: false,
+  authoredLanguages: true,
   excludeRepos: [],
   excludeLangs: [],
   outputDir: 'cards',
@@ -79,6 +85,7 @@ export function workflowYaml(c: SetupConfig): string {
   }
   if (!c.includePrivate) inputs.push(['include_private', 'false']);
   if (c.includeForks) inputs.push(['include_forks', 'true']);
+  if (c.authoredLanguages) inputs.push(['languages_from', 'authored']);
   const repos = cleanList(c.excludeRepos);
   if (repos.length > 0) inputs.push(['exclude_repos', yamlValue(repos.join(','))]);
   const langs = cleanList(c.excludeLangs);

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { aggregate, validateProfileData, type AggregateOptions, type ProfileData, type ProfileRepo } from '../src/collect/profile';
+import {
+  aggregate,
+  validateProfileData,
+  type AggregateOptions,
+  type AuthoredRepo,
+  type ProfileData,
+  type ProfileRepo,
+} from '../src/collect/profile';
 import { validateSnapshot } from '../src/snapshot/types';
 
 const NOW = new Date('2026-11-11T00:00:00.000Z');
@@ -110,7 +117,119 @@ describe('aggregate', () => {
   });
 });
 
+const authored = (r: Partial<AuthoredRepo> & { owner: string; name: string }): AuthoredRepo => ({
+  isPrivate: false,
+  isFork: false,
+  languages: [],
+  lines: 0,
+  ...r,
+});
+
+const GO = { name: 'Go', color: '#00ADD8' };
+const SHELL = { name: 'Shell', color: '#89e051' };
+const TS = { name: 'TypeScript', color: '#3178c6' };
+
+const AUTHORED: AuthoredRepo[] = [
+  authored({ owner: 'acme', name: 'api', lines: 1000, languages: [{ ...GO, bytes: 3000 }, { ...SHELL, bytes: 1000 }] }),
+  authored({ owner: 'octo', name: 'foo', lines: 500, languages: [{ ...TS, bytes: 10 }] }),
+];
+
+describe('aggregate in authored mode', () => {
+  const withAuthored: ProfileData = { ...PROFILE, authored: AUTHORED };
+  const authoredRun = (o: Partial<AggregateOptions> = {}, p: ProfileData = withAuthored) =>
+    aggregate(p, { ...OPTS, languagesFrom: 'authored', ...o }, NOW);
+
+  it('weights lines by each repo\'s language mix', () => {
+    expect(authoredRun().languages).toEqual([
+      { ...GO, bytes: 750 },
+      { ...TS, bytes: 500 },
+      { ...SHELL, bytes: 250 },
+    ]);
+  });
+
+  it('rounds, drops zero totals and repos without language bytes, and skips excluded languages', () => {
+    const p: ProfileData = {
+      ...PROFILE,
+      authored: [
+        authored({ owner: 'a', name: 'x', lines: 10, languages: [{ ...GO, bytes: 2 }, { ...SHELL, bytes: 1 }] }),
+        authored({ owner: 'a', name: 'tiny', lines: 1, languages: [{ ...GO, bytes: 1000 }, { name: 'Ada', color: null, bytes: 1 }] }),
+        authored({ owner: 'a', name: 'empty', lines: 50, languages: [] }),
+      ],
+    };
+    expect(authoredRun({}, p).languages).toEqual([
+      { ...GO, bytes: 8 },
+      { ...SHELL, bytes: 3 },
+    ]);
+    expect(authoredRun({ excludeLangs: ['go'] }, p).languages).toEqual([{ ...SHELL, bytes: 3 }]);
+  });
+
+  it('drops private and fork repos per options and honours owner/name excludes', () => {
+    const p: ProfileData = {
+      ...PROFILE,
+      repos: [...PROFILE.repos, repo({ name: 'api', stars: 1 })],
+      authored: [
+        ...AUTHORED,
+        authored({ owner: 'acme', name: 'hidden', isPrivate: true, lines: 100, languages: [{ name: 'Rust', color: null, bytes: 1 }] }),
+        authored({ owner: 'x', name: 'fork', isFork: true, lines: 100, languages: [{ name: 'C', color: null, bytes: 1 }] }),
+      ],
+    };
+    const names = (o: Partial<AggregateOptions>) => authoredRun(o, p).languages.map((l) => l.name);
+    expect(names({ includePrivate: false })).not.toContain('Rust');
+    expect(names({})).toContain('Rust');
+    expect(names({})).not.toContain('C');
+    expect(names({ includeForks: true })).toContain('C');
+
+    const scoped = authoredRun({ excludeRepos: ['ACME/api'] }, p);
+    expect(scoped.languages.map((l) => l.name)).not.toContain('Go');
+    expect(scoped.repos.top.map((r) => r.name)).toContain('api');
+
+    const bare = authoredRun({ excludeRepos: ['api'] }, p);
+    expect(bare.languages.map((l) => l.name)).not.toContain('Go');
+    expect(bare.repos.top.map((r) => r.name)).not.toContain('api');
+  });
+
+  it('owner/name excludes match owned repos by the user\'s login', () => {
+    expect(run({ excludeRepos: ['Octo/foo'] }).repos.top.map((r) => r.name)).toEqual(['bar']);
+    expect(run({ excludeRepos: ['other/foo'] }).repos.top.map((r) => r.name)).toEqual(['bar', 'foo']);
+  });
+
+  it('without authored data falls back to owned bytes', () => {
+    expect(authoredRun({}, PROFILE)).toEqual(run());
+  });
+
+  it('owned mode ignores authored data', () => {
+    expect(aggregate(withAuthored, { ...OPTS, languagesFrom: 'owned' }, NOW)).toEqual(run());
+    expect(aggregate(withAuthored, OPTS, NOW)).toEqual(run());
+  });
+
+  it('changes nothing but the languages', () => {
+    const { languages: _a, ...rest } = authoredRun();
+    const { languages: _b, ...owned } = run();
+    expect(rest).toEqual(owned);
+  });
+
+  it('never puts repo or org names in the snapshot', () => {
+    const json = JSON.stringify(authoredRun());
+    expect(json).not.toContain('acme');
+    expect(json).not.toContain('api');
+  });
+});
+
 describe('validateProfileData', () => {
+  it('accepts data with no authored field', () => {
+    expect(validateProfileData(PROFILE)).toBe(true);
+  });
+
+  it('accepts well-formed authored data', () => {
+    expect(validateProfileData({ ...PROFILE, authored: AUTHORED })).toBe(true);
+  });
+
+  it('rejects an authored entry without lines', () => {
+    const { lines: _, ...noLines } = AUTHORED[0];
+    expect(validateProfileData({ ...PROFILE, authored: [noLines] })).toBe(false);
+    expect(validateProfileData({ ...PROFILE, authored: [{ ...AUTHORED[0], owner: 3 }] })).toBe(false);
+  });
+
   it('accepts a well-formed profile', () => {
     expect(validateProfileData(PROFILE)).toBe(true);
     expect(validateProfileData(JSON.parse(JSON.stringify(PROFILE)))).toBe(true);

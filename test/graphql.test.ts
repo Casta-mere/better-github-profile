@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GraphQLFailure, graphql, type Fetch } from '../src/collect/graphql';
+import { GraphQLFailure, graphql, graphqlTolerant, isAccessError, type Fetch } from '../src/collect/graphql';
 import errorsPartial from './fixtures/graphql/errors-partial.json';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -189,5 +189,56 @@ describe('graphql', () => {
     expect(error).toBeInstanceOf(GraphQLFailure);
     expect((error as Error).message).toContain('timeout');
     expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  });
+});
+
+const samlBody = {
+  data: { search: { nodes: [null, { id: 'R1' }] } },
+  errors: [
+    {
+      type: 'FORBIDDEN',
+      message: 'Resource protected by organization SAML enforcement.',
+      path: ['search', 'nodes', 0],
+    },
+  ],
+};
+
+describe('graphqlTolerant', () => {
+  it('returns data and the tolerated errors', async () => {
+    const fetch = fakeFetch(() => json(200, samlBody));
+    const result = await graphqlTolerant<{ search: { nodes: ({ id: string } | null)[] } }>({
+      ...base,
+      fetch,
+      tolerate: isAccessError,
+    });
+    expect(result.data.search.nodes[1]?.id).toBe('R1');
+    expect(result.tolerated).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('still fails on an untolerated error', async () => {
+    const fetch = fakeFetch(() => json(200, errorsPartial));
+    const { error } = await settle(graphqlTolerant({ ...base, fetch, retries: 0, tolerate: isAccessError }));
+    expect(error).toBeInstanceOf(GraphQLFailure);
+  });
+
+  it('fails on a mix of tolerated and other errors', async () => {
+    const fetch = fakeFetch(() => json(200, { ...samlBody, errors: [...samlBody.errors, ...errorsPartial.errors] }));
+    const { error } = await settle(graphqlTolerant({ ...base, fetch, retries: 0, tolerate: isAccessError }));
+    expect(error).toBeInstanceOf(GraphQLFailure);
+  });
+
+  it('graphql still fails on FORBIDDEN errors', async () => {
+    const fetch = fakeFetch(() => json(200, samlBody));
+    const { error } = await settle(graphql({ ...base, fetch, retries: 0 }));
+    expect(error).toBeInstanceOf(GraphQLFailure);
+  });
+});
+
+describe('isAccessError', () => {
+  it('matches FORBIDDEN and SAML errors only', () => {
+    expect(isAccessError({ type: 'FORBIDDEN', message: 'x' })).toBe(true);
+    expect(isAccessError({ message: 'Resource protected by organization SAML enforcement. You must grant access.' })).toBe(true);
+    expect(isAccessError(errorsPartial.errors[0])).toBe(false);
   });
 });

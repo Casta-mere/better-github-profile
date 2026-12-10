@@ -14,9 +14,29 @@ describe('readInputs', () => {
       includeForks: false,
       excludeRepos: [],
       excludeLangs: [],
+      languagesFrom: 'owned',
+      maxLinesPerCommit: 2000,
       outputDir: 'cards',
       telemetry: true,
     });
+  });
+
+  it('reads languages_from and max_lines_per_commit', () => {
+    const cfg = readInputs(inputs({ token: 't', languages_from: 'Authored', max_lines_per_commit: ' 500 ' }));
+    expect(cfg).toMatchObject({ languagesFrom: 'authored', maxLinesPerCommit: 500 });
+    expect(readInputs(inputs({ token: 't', languages_from: ' owned ' })).languagesFrom).toBe('owned');
+  });
+
+  it('rejects a bad languages_from', () => {
+    expect(() => readInputs(inputs({ token: 't', languages_from: 'mine' }))).toThrow(
+      'Input "languages_from" must be owned or authored, got "mine"',
+    );
+  });
+
+  it.each(['0', '-1', '1.5', 'abc', '012'])('rejects max_lines_per_commit %s', (raw) => {
+    expect(() => readInputs(inputs({ token: 't', max_lines_per_commit: raw }))).toThrow(
+      `Input "max_lines_per_commit" must be a positive whole number, got "${raw}"`,
+    );
   });
 
   it('splits comma lists, trims entries and drops empty ones', () => {

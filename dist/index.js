@@ -20355,120 +20355,14 @@ function info(message2) {
   process.stdout.write(message2 + os4.EOL);
 }
 
-// src/collect/graphql.ts
-var ENDPOINT = "https://api.github.com/graphql";
-var USER_AGENT = "better-github-profile";
-var MAX_RETRY_AFTER_S = 60;
-var TOKEN_REJECTED = "GitHub rejected the token (HTTP 401). Check the token secret (STATS_TOKEN) and its scopes: read:user, plus repo to include private work.";
-var GraphQLFailure = class extends Error {
-  attempts;
-  constructor(message2, attempts) {
-    super(message2);
-    this.name = "GraphQLFailure";
-    this.attempts = attempts;
-  }
-};
-var isObj = (x) => typeof x === "object" && x !== null;
-var sleep = (ms) => new Promise((resolve2) => setTimeout(resolve2, ms));
-async function graphql(opts) {
-  const retries = opts.retries ?? 3;
-  const delayMs = opts.delayMs ?? ((attempt) => 2e3 * 2 ** (attempt - 1));
-  for (let attempt = 1; ; attempt++) {
-    const outcome = await attemptOnce(opts);
-    if (outcome.ok) return outcome.data;
-    if (!outcome.retry || attempt > retries) {
-      const tries = `${attempt} attempt${attempt === 1 ? "" : "s"}`;
-      throw new GraphQLFailure(`GitHub GraphQL request failed after ${tries}: ${outcome.cause}`, attempt);
-    }
-    await sleep(outcome.waitMs ?? delayMs(attempt));
-  }
-}
-async function attemptOnce(opts) {
-  const timeoutMs = opts.timeoutMs ?? 3e4;
-  const controller = new AbortController();
-  let timer;
-  const timeout = new Promise((resolve2) => {
-    timer = setTimeout(() => {
-      resolve2({ ok: false, cause: `timeout after ${timeoutMs} ms`, retry: true });
-      controller.abort();
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([request(opts, controller.signal), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-async function request(opts, signal) {
-  const fetchFn = opts.fetch ?? fetch;
-  let res;
-  try {
-    res = await fetchFn(ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `bearer ${opts.token}`,
-        "User-Agent": USER_AGENT,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ query: opts.query, variables: opts.variables ?? {} }),
-      signal
-    });
-  } catch (err) {
-    return { ok: false, cause: `network error: ${describe(err)}`, retry: true };
-  }
-  let body;
-  try {
-    body = await res.json();
-  } catch {
-    body = void 0;
-  }
-  if (!res.ok) return httpFailure(res, body);
-  if (!isObj(body)) return { ok: false, cause: "response was not JSON", retry: true };
-  if (Array.isArray(body.errors) && body.errors.length > 0) {
-    const first = body.errors[0];
-    const message2 = isObj(first) && typeof first.message === "string" ? first.message : "unknown error";
-    return { ok: false, cause: `GraphQL error: ${message2}`, retry: true };
-  }
-  if (body.data === void 0 || body.data === null) {
-    return { ok: false, cause: "response had no data", retry: true };
-  }
-  return { ok: true, data: body.data };
-}
-function httpFailure(res, body) {
-  const { status } = res;
-  if (status === 401) return { ok: false, cause: TOKEN_REJECTED, retry: false };
-  const message2 = isObj(body) && typeof body.message === "string" ? body.message : void 0;
-  const cause = `HTTP ${status}${message2 ? `: ${message2}` : ""}`;
-  const waitMs = retryAfterMs(res.headers.get("retry-after"));
-  const retryable = status === 429 || status >= 500 || status === 403 && waitMs !== void 0;
-  if (!retryable) return { ok: false, cause, retry: false };
-  if (waitMs !== void 0 && waitMs > MAX_RETRY_AFTER_S * 1e3) {
-    const limited = status === 403 || status === 429 ? "rate limited, " : "";
-    const capped = `HTTP ${status}: ${limited}retry-after ${Math.ceil(waitMs / 1e3)} s exceeds the ${MAX_RETRY_AFTER_S} s cap`;
-    return { ok: false, cause: message2 ? `${capped} (${message2})` : capped, retry: false };
-  }
-  return { ok: false, cause, retry: true, waitMs };
-}
-function retryAfterMs(header) {
-  if (header === null || header.trim() === "") return void 0;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1e3;
-  const date = Date.parse(header);
-  return Number.isNaN(date) ? void 0 : Math.max(0, date - Date.now());
-}
-function describe(err) {
-  if (!(err instanceof Error)) return String(err);
-  const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
-  return `${err.message}${cause}`;
-}
-
 // src/collect/profile.ts
 var TOP_REPOS = 6;
 function aggregate(p, o, now) {
-  const excluded = lowerSet(o.excludeRepos);
-  const repos = p.repos.filter(
-    (r) => (o.includeForks || !r.isFork) && (o.includePrivate || !r.isPrivate) && !excluded.has(r.name.toLowerCase())
-  );
+  const isExcluded = repoExcluder(o.excludeRepos);
+  const keep = (r) => (o.includeForks || !r.isFork) && (o.includePrivate || !r.isPrivate);
+  const repos = p.repos.filter((r) => keep(r) && !isExcluded(p.user.login, r.name));
+  const excludedLangs = lowerSet(o.excludeLangs);
+  const languages2 = o.languagesFrom === "authored" && p.authored ? authoredTotals(p.authored.filter((r) => keep(r) && !isExcluded(r.owner, r.name)), excludedLangs) : languageTotals(repos, excludedLangs);
   const visible = (total, restricted) => o.includePrivate ? total : Math.max(0, total - restricted);
   return {
     schemaVersion: 1,
@@ -20495,7 +20389,7 @@ function aggregate(p, o, now) {
       private: o.includePrivate ? p.pastYear.restricted : 0
     },
     calendar: { weeks: [...p.pastYear.weeks] },
-    languages: languageTotals(repos, lowerSet(o.excludeLangs))
+    languages: languages2
   };
 }
 function topRepos(repos) {
@@ -20514,7 +20408,30 @@ function languageTotals(repos, excluded) {
       }
     }
   }
-  return [...totals.values()].sort((a, b) => b.bytes - a.bytes || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return [...totals.values()].sort(byBytesThenName);
+}
+function authoredTotals(repos, excluded) {
+  const totals = /* @__PURE__ */ new Map();
+  for (const repo of repos) {
+    const repoBytes = sum(repo.languages.map((l) => l.bytes));
+    if (repoBytes <= 0) continue;
+    for (const { name, color, bytes } of repo.languages) {
+      if (excluded.has(name.toLowerCase())) continue;
+      const weight = repo.lines * bytes / repoBytes;
+      const entry = totals.get(name);
+      if (!entry) totals.set(name, { name, color, bytes: weight });
+      else {
+        entry.bytes += weight;
+        entry.color ??= color;
+      }
+    }
+  }
+  return [...totals.values()].map((l) => ({ ...l, bytes: Math.round(l.bytes) })).filter((l) => l.bytes > 0).sort(byBytesThenName);
+}
+var byBytesThenName = (a, b) => b.bytes - a.bytes || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+function repoExcluder(entries) {
+  const set = lowerSet(entries);
+  return (owner, name) => set.has(name.toLowerCase()) || set.has(`${owner}/${name}`.toLowerCase());
 }
 var lowerSet = (xs) => new Set(xs.map((x) => x.toLowerCase()));
 var sum = (xs) => xs.reduce((a, b) => a + b, 0);
@@ -20522,6 +20439,7 @@ var sum = (xs) => xs.reduce((a, b) => a + b, 0);
 // src/collect/queries.ts
 var USER_QUERY = `query {
   viewer {
+    id
     login
     name
     createdAt
@@ -20552,7 +20470,9 @@ var REPOS_QUERY = `query($after: String, $isFork: Boolean, $privacy: RepositoryP
     ) {
       pageInfo { hasNextPage endCursor }
       nodes {
+        id
         name
+        owner { login }
         isFork
         isPrivate
         stargazerCount
@@ -20573,6 +20493,314 @@ var YEAR_QUERY = `query($from: DateTime!, $to: DateTime!) {
     }
   }
 }`;
+var AUTHORED_REPO_FIELDS = `id
+      name
+      owner { login }
+      isPrivate
+      isFork
+      languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
+        edges { size node { name color } }
+      }`;
+var PR_SEARCH_QUERY = `query($q: String!, $after: String) {
+  search(type: ISSUE, query: $q, first: 100, after: $after) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on PullRequest {
+        repository {
+          ${AUTHORED_REPO_FIELDS}
+        }
+      }
+    }
+  }
+  rateLimit { remaining }
+}`;
+var AUTHORED_YEAR_QUERY = `query($from: DateTime!, $to: DateTime!) {
+  viewer {
+    contributionsCollection(from: $from, to: $to) {
+      commitContributionsByRepository(maxRepositories: 100) {
+        repository {
+          ${AUTHORED_REPO_FIELDS}
+        }
+      }
+    }
+  }
+  rateLimit { remaining }
+}`;
+var HISTORY_QUERY = `query($id: ID!, $author: ID!, $after: String) {
+  node(id: $id) {
+    ... on Repository {
+      defaultBranchRef {
+        target {
+          ... on Commit {
+            history(first: 100, after: $after, author: { id: $author }) {
+              pageInfo { hasNextPage endCursor }
+              nodes { additions parents { totalCount } }
+            }
+          }
+        }
+      }
+    }
+  }
+  rateLimit { remaining }
+}`;
+
+// src/collect/authored.ts
+var SEARCH_CAP = 1e3;
+var CONTRIBUTION_CAP = 100;
+var MIN_REMAINING = 100;
+var PR_QUERY = "is:pr author:@me";
+async function collectAuthored(query, owned, o) {
+  let remaining;
+  let unreadable = 0;
+  const ask = async (q, variables) => {
+    if (remaining !== void 0 && remaining < MIN_REMAINING) {
+      throw new Error(
+        `GitHub rate limit nearly used up (${remaining} left); authored languages need more requests. The next scheduled run will retry.`
+      );
+    }
+    const { data, tolerated } = await query(q, variables);
+    if (data.rateLimit) remaining = data.rateLimit.remaining;
+    return { data, tolerated };
+  };
+  const candidates = /* @__PURE__ */ new Map();
+  const add = (r) => {
+    if (r && !candidates.has(r.id)) candidates.set(r.id, r);
+  };
+  owned.forEach(add);
+  const searchPage = async (q, after) => {
+    const { data, tolerated } = await ask(PR_SEARCH_QUERY, { q, after });
+    unreadable += tolerated.length;
+    return data.search;
+  };
+  const firstPage = (q) => searchPage(q, null);
+  const searchAll = async (q, first) => {
+    for (let page = first; ; ) {
+      for (const n of page.nodes) add(n?.repository);
+      if (!page.pageInfo.hasNextPage) return;
+      page = await searchPage(q, nextCursor(page.pageInfo, "pull requests"));
+    }
+  };
+  const all = await firstPage(PR_QUERY);
+  if (all.issueCount <= SEARCH_CAP) await searchAll(PR_QUERY, all);
+  else {
+    const now = (o.now ?? (() => /* @__PURE__ */ new Date()))();
+    for (let year = new Date(o.createdAt).getUTCFullYear(); year <= now.getUTCFullYear(); year++) {
+      const yq = `${PR_QUERY} created:${year}-01-01..${year}-12-31`;
+      const yearPage = await firstPage(yq);
+      if (yearPage.issueCount <= SEARCH_CAP) {
+        await searchAll(yq, yearPage);
+        continue;
+      }
+      for (let month = 1; month <= 12; month++) {
+        const mm = String(month).padStart(2, "0");
+        const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const mq = `${PR_QUERY} created:${year}-${mm}-01..${year}-${mm}-${last}`;
+        const monthPage = await firstPage(mq);
+        if (monthPage.issueCount > SEARCH_CAP) {
+          o.warn(
+            `More than ${SEARCH_CAP} pull requests in ${year}-${mm}; GitHub search returns only the first ${SEARCH_CAP}, so some repositories may be missed.`
+          );
+        }
+        await searchAll(mq, monthPage);
+      }
+    }
+  }
+  const contributions = async (from, to) => {
+    const { data, tolerated } = await ask(AUTHORED_YEAR_QUERY, { from, to });
+    unreadable += tolerated.length;
+    const found = data.viewer.contributionsCollection.commitContributionsByRepository;
+    for (const c of found) add(c?.repository);
+    return found.length;
+  };
+  let fullMonths = 0;
+  for (const year of o.years) {
+    if (await contributions(`${year}-01-01T00:00:00Z`, `${year}-12-31T23:59:59Z`) < CONTRIBUTION_CAP) continue;
+    for (let month = 1; month <= 12; month++) {
+      const mm = String(month).padStart(2, "0");
+      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const n = await contributions(`${year}-${mm}-01T00:00:00Z`, `${year}-${mm}-${last}T23:59:59Z`);
+      if (n >= CONTRIBUTION_CAP) fullMonths++;
+    }
+  }
+  if (fullMonths > 0) {
+    o.warn(
+      `Commits went to ${CONTRIBUTION_CAP} repositories or more in ${fullMonths} ${fullMonths === 1 ? "month" : "months"}; GitHub lists only ${CONTRIBUTION_CAP} per month, so repositories you pushed to without a pull request may be missed.`
+    );
+  }
+  const isExcluded = repoExcluder(o.excludeRepos);
+  const hasLanguages = (r) => (r.languages?.edges ?? []).some((e) => e.size > 0);
+  const repos = [...candidates.values()].filter(
+    (r) => (o.includePrivate || !r.isPrivate) && (o.includeForks || !r.isFork) && !isExcluded(r.owner.login, r.name) && hasLanguages(r)
+  );
+  const linesOf = async (repo) => {
+    let lines = 0;
+    let after = null;
+    for (; ; ) {
+      const res = await ask(HISTORY_QUERY, {
+        id: repo.id,
+        author: o.viewerId,
+        after
+      });
+      if (res.tolerated.length > 0) return null;
+      const history = res.data.node?.defaultBranchRef?.target?.history;
+      if (!history) return lines;
+      for (const c of history.nodes) {
+        if (c.parents.totalCount <= 1) lines += Math.min(c.additions, o.maxLinesPerCommit);
+      }
+      if (!history.pageInfo.hasNextPage) return lines;
+      after = nextCursor(history.pageInfo, "commits");
+    }
+  };
+  const result = [];
+  let skipped = 0;
+  for (const repo of repos) {
+    const lines = await linesOf(repo);
+    if (lines === null) skipped++;
+    else if (lines > 0) {
+      result.push({
+        owner: repo.owner.login,
+        name: repo.name,
+        isPrivate: repo.isPrivate,
+        isFork: repo.isFork,
+        languages: (repo.languages?.edges ?? []).map(({ size, node }) => ({ name: node.name, color: node.color, bytes: size })),
+        lines
+      });
+    }
+  }
+  if (skipped > 0 || unreadable > 0) o.warn(skippedMessage(skipped, unreadable));
+  return result;
+}
+function nextCursor(pageInfo, what) {
+  if (!pageInfo.endCursor) throw new Error(`GitHub reported more ${what} but returned no page cursor`);
+  return pageInfo.endCursor;
+}
+function skippedMessage(repos, results) {
+  const parts = [];
+  if (repos > 0) parts.push(`${repos} ${repos === 1 ? "repository" : "repositories"}`);
+  if (results > 0) parts.push(`${results} pull request or contribution ${results === 1 ? "result" : "results"}`);
+  return `Skipped ${parts.join(" and ")} that the token can't read (organization SAML SSO or permissions). Authorize the token for those organizations to count them.`;
+}
+
+// src/collect/graphql.ts
+var ENDPOINT = "https://api.github.com/graphql";
+var USER_AGENT = "better-github-profile";
+var MAX_RETRY_AFTER_S = 60;
+var TOKEN_REJECTED = "GitHub rejected the token (HTTP 401). Check the token secret (STATS_TOKEN) and its scopes: read:user, plus repo to include private work.";
+var GraphQLFailure = class extends Error {
+  attempts;
+  constructor(message2, attempts) {
+    super(message2);
+    this.name = "GraphQLFailure";
+    this.attempts = attempts;
+  }
+};
+var isAccessError = (e) => e.type === "FORBIDDEN" || /SAML/i.test(e.message);
+var isObj = (x) => typeof x === "object" && x !== null;
+var sleep = (ms) => new Promise((resolve2) => setTimeout(resolve2, ms));
+async function graphql(opts) {
+  return (await run(opts, () => false)).data;
+}
+async function graphqlTolerant(opts) {
+  return run(opts, opts.tolerate);
+}
+async function run(opts, tolerate) {
+  const retries = opts.retries ?? 3;
+  const delayMs = opts.delayMs ?? ((attempt) => 2e3 * 2 ** (attempt - 1));
+  for (let attempt = 1; ; attempt++) {
+    const outcome = await attemptOnce(opts, tolerate);
+    if (outcome.ok) return { data: outcome.data, tolerated: outcome.tolerated };
+    if (!outcome.retry || attempt > retries) {
+      const tries = `${attempt} attempt${attempt === 1 ? "" : "s"}`;
+      throw new GraphQLFailure(`GitHub GraphQL request failed after ${tries}: ${outcome.cause}`, attempt);
+    }
+    await sleep(outcome.waitMs ?? delayMs(attempt));
+  }
+}
+async function attemptOnce(opts, tolerate) {
+  const timeoutMs = opts.timeoutMs ?? 3e4;
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((resolve2) => {
+    timer = setTimeout(() => {
+      resolve2({ ok: false, cause: `timeout after ${timeoutMs} ms`, retry: true });
+      controller.abort();
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([request(opts, tolerate, controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function request(opts, tolerate, signal) {
+  const fetchFn = opts.fetch ?? fetch;
+  let res;
+  try {
+    res = await fetchFn(ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `bearer ${opts.token}`,
+        "User-Agent": USER_AGENT,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ query: opts.query, variables: opts.variables ?? {} }),
+      signal
+    });
+  } catch (err) {
+    return { ok: false, cause: `network error: ${describe(err)}`, retry: true };
+  }
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    body = void 0;
+  }
+  if (!res.ok) return httpFailure(res, body);
+  if (!isObj(body)) return { ok: false, cause: "response was not JSON", retry: true };
+  const hasData = body.data !== void 0 && body.data !== null;
+  if (Array.isArray(body.errors) && body.errors.length > 0) {
+    const errors = body.errors.map(toGraphQLError);
+    if (hasData && errors.every(tolerate)) return { ok: true, data: body.data, tolerated: errors };
+    return { ok: false, cause: `GraphQL error: ${errors[0].message}`, retry: true };
+  }
+  if (!hasData) return { ok: false, cause: "response had no data", retry: true };
+  return { ok: true, data: body.data, tolerated: [] };
+}
+function toGraphQLError(x) {
+  if (!isObj(x)) return { message: "unknown error" };
+  const e = { message: typeof x.message === "string" ? x.message : "unknown error" };
+  if (typeof x.type === "string") e.type = x.type;
+  if (Array.isArray(x.path)) e.path = x.path.filter((p) => typeof p === "string" || typeof p === "number");
+  return e;
+}
+function httpFailure(res, body) {
+  const { status } = res;
+  if (status === 401) return { ok: false, cause: TOKEN_REJECTED, retry: false };
+  const message2 = isObj(body) && typeof body.message === "string" ? body.message : void 0;
+  const cause = `HTTP ${status}${message2 ? `: ${message2}` : ""}`;
+  const waitMs = retryAfterMs(res.headers.get("retry-after"));
+  const retryable = status === 429 || status >= 500 || status === 403 && waitMs !== void 0;
+  if (!retryable) return { ok: false, cause, retry: false };
+  if (waitMs !== void 0 && waitMs > MAX_RETRY_AFTER_S * 1e3) {
+    const limited = status === 403 || status === 429 ? "rate limited, " : "";
+    const capped = `HTTP ${status}: ${limited}retry-after ${Math.ceil(waitMs / 1e3)} s exceeds the ${MAX_RETRY_AFTER_S} s cap`;
+    return { ok: false, cause: message2 ? `${capped} (${message2})` : capped, retry: false };
+  }
+  return { ok: false, cause, retry: true, waitMs };
+}
+function retryAfterMs(header) {
+  if (header === null || header.trim() === "") return void 0;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1e3;
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? void 0 : Math.max(0, date - Date.now());
+}
+function describe(err) {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
+  return `${err.message}${cause}`;
+}
 
 // src/collect/collect.ts
 async function collectSnapshot(opts) {
@@ -20590,6 +20818,24 @@ async function collectSnapshot(opts) {
     const yc = y.contributionsCollection;
     years.push({ year, total: yc.contributionCalendar.totalContributions, restricted: yc.restrictedContributionsCount });
   }
+  let authored;
+  if (opts.languagesFrom === "authored") {
+    const tolerantQuery = (q, variables) => graphqlTolerant({ token: opts.token, query: q, variables, fetch: opts.fetch, tolerate: isAccessError });
+    authored = await collectAuthored(tolerantQuery, repos, {
+      viewerId: viewer.id,
+      createdAt: viewer.createdAt,
+      years: cc.contributionYears,
+      includePrivate: opts.includePrivate,
+      includeForks: opts.includeForks,
+      excludeRepos: opts.excludeRepos,
+      maxLinesPerCommit: opts.maxLinesPerCommit,
+      warn: opts.warn ?? (() => {
+      }),
+      now
+    });
+    const lines = sum2(authored.map((r) => r.lines));
+    opts.info?.(`Authored languages: ${authored.length} repositories, ${lines} lines counted.`);
+  }
   const profile = {
     user: { login: viewer.login, name: viewer.name, createdAt: viewer.createdAt, followers: viewer.followers.totalCount },
     pastYear: {
@@ -20602,7 +20848,8 @@ async function collectSnapshot(opts) {
       weeks: cc.contributionCalendar.weeks.map((w) => sum2(w.contributionDays.map((d) => d.contributionCount)))
     },
     years,
-    repos: repos.map(toProfileRepo)
+    repos: repos.map(toProfileRepo),
+    authored
   };
   return aggregate(profile, opts, now());
 }
@@ -21295,6 +21542,14 @@ function readInputs(get) {
   const theme = THEMES[themeName];
   const chosen = list(get("cards"));
   for (const card2 of chosen) if (!theme.cards.includes(card2)) throw unknownCard(theme, card2);
+  const languagesFrom = input("languages_from").toLowerCase() || "owned";
+  if (languagesFrom !== "owned" && languagesFrom !== "authored") {
+    throw new Error(`Input "languages_from" must be owned or authored, got "${get("languages_from")}"`);
+  }
+  const maxLines = input("max_lines_per_commit") || "2000";
+  if (!/^[1-9]\d*$/.test(maxLines)) {
+    throw new Error(`Input "max_lines_per_commit" must be a positive whole number, got "${get("max_lines_per_commit")}"`);
+  }
   const statKeys = list(get("stats"));
   const stats = statKeys.length > 0 ? checkStats(theme, statKeys) : void 0;
   return {
@@ -21306,6 +21561,8 @@ function readInputs(get) {
     includeForks: bool("include_forks", false),
     excludeRepos: list(get("exclude_repos")),
     excludeLangs: list(get("exclude_langs")),
+    languagesFrom,
+    maxLinesPerCommit: Number(maxLines),
     outputDir: input("output_dir").replace(/\/+$/, "") || "cards",
     telemetry: bool("telemetry", true)
   };
@@ -21336,7 +21593,7 @@ function sameContent(a, b) {
 
 // src/action/run.ts
 var message = (err) => err instanceof Error ? err.message : String(err);
-async function run(cfg, deps) {
+async function run2(cfg, deps) {
   try {
     return await update(cfg, deps);
   } finally {
@@ -21441,7 +21698,7 @@ async function main() {
     const cfg = readInputs((name) => getInput(name));
     setSecret(cfg.token);
     const now = () => /* @__PURE__ */ new Date();
-    const result = await run(cfg, {
+    const result = await run2(cfg, {
       // run() calls this only when `telemetry` is on; sendPing skips while TELEMETRY_URL is empty.
       ping: () => sendPing({
         repoId: process.env.GITHUB_REPOSITORY_ID,
@@ -21449,7 +21706,7 @@ async function main() {
         theme: cfg.theme,
         debug: (msg) => debug(msg)
       }),
-      collect: () => collectSnapshot({ ...cfg, now }),
+      collect: () => collectSnapshot({ ...cfg, now, warn: (msg) => warning(msg), info: (msg) => info(msg) }),
       readPrev: () => readSnapshot(`${cfg.outputDir}/snapshot.json`, (msg) => warning(msg)),
       write: (files) => writeOutputs(files),
       commit: (changed) => commitIfChanged(changed),

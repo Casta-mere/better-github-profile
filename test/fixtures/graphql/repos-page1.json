@@ -5,7 +5,9 @@
         "pageInfo": { "hasNextPage": true, "endCursor": "Y3Vyc29yOnYyOpHOAAAAZA==" },
         "nodes": [
           {
+            "id": "R_LaTeX-GraduationTemplate",
             "name": "LaTeX-GraduationTemplate",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 5,
@@ -14,7 +16,9 @@
             "languages": { "edges": [{ "size": 21232, "node": { "name": "TeX", "color": "#3D6117" } }] }
           },
           {
+            "id": "R_Read-Book",
             "name": "Read-Book",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 4,
@@ -29,7 +33,9 @@
             }
           },
           {
+            "id": "R_stealth-startup",
             "name": "stealth-startup",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": true,
             "stargazerCount": 50,
@@ -43,7 +49,9 @@
             }
           },
           {
+            "id": "R_upstream-fork",
             "name": "upstream-fork",
+            "owner": { "login": "Casta-mere" },
             "isFork": true,
             "isPrivate": false,
             "stargazerCount": 9,
@@ -52,7 +60,9 @@
             "languages": { "edges": [{ "size": 50000, "node": { "name": "JavaScript", "color": "#f1e05a" } }] }
           },
           {
+            "id": "R_My-Website",
             "name": "My-Website",
+            "owner": { "login": "Casta-mere" },
             "isFork": false,
             "isPrivate": false,
             "stargazerCount": 3,
