@@ -165,6 +165,8 @@ export const en = {
     'The button opens GitHub’s new-file page with the workflow filled in: click {commit}. Or save it yourself as {path}.',
   'step2.different':
     '{repo} already has a different workflow. GitHub can’t fill in an edit: copy the new workflow ({copy}), open {update}, select all in the editor, paste, then {commit}.',
+  'step2.outdated':
+    'Your workflow was set up with version {version}. Update it once so it records that you’ve seen what’s new; your settings stay as they are.',
   'step2.same': '✓ Your workflow is already up to date.',
   'step2.view': 'View it',
   'step2.trouble':

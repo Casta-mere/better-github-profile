@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
-import { compareVersions, CURRENT_VERSION, highlightsSince, RELEASES } from '../src/snippets/releases';
+import { compareVersions, CURRENT_VERSION, highlightsSince, optionsSince, RELEASES } from '../src/snippets/releases';
 
 const ids = (v: string) => highlightsSince(v).map((h) => h.highlight.id);
 
@@ -30,6 +30,13 @@ describe('releases', () => {
 
   it('highlightsSince tags each highlight with its release', () => {
     expect(highlightsSince('1.1.0').map((h) => h.version)).toEqual(['1.2.0', '1.3.0']);
+  });
+
+  it('optionsSince counts only targeted highlights', () => {
+    expect(optionsSince('1.0.0').map((h) => h.highlight.id)).toEqual(['stats', 'preview', 'authored']);
+    expect(optionsSince('1.1.0').map((h) => h.highlight.id)).toEqual(['authored']);
+    expect(optionsSince('1.2.0')).toEqual([]);
+    expect(optionsSince(CURRENT_VERSION)).toEqual([]);
   });
 
   it('highlight ids are unique', () => {

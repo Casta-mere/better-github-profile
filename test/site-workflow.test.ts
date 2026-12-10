@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fetch } from '../site/check';
 import { compareWorkflow, fetchWorkflowFile, setupToLoad, workflowToRead, workflowView, type WorkflowFile } from '../site/workflow-state';
-import { DEFAULT_SETUP, workflowYaml } from '../src/snippets/index';
+import { CURRENT_VERSION, DEFAULT_SETUP, workflowYaml } from '../src/snippets/index';
 
 /** A canned GitHub API answer, or a fetch that throws like a browser does when offline. */
 type Route = { status?: number; body?: unknown; headers?: Record<string, string> } | 'network-error';
@@ -133,6 +133,15 @@ describe('workflowView', () => {
 
   it('is checking for a found repository whose file is not known yet, so Add is not offered', () => {
     expect(view(undefined)).toBe('checking');
+  });
+
+  it('is outdated when the same file was written by a version older than the options since', () => {
+    const old = (fileVersion: string | null, yaml = native) => workflowView({ file: found(native), hasTarget: true, yaml, fileVersion });
+    expect(old('1.0.0')).toBe('outdated');
+    expect(old('1.2.0')).toBe('same'); // only untargeted news since
+    expect(old(CURRENT_VERSION)).toBe('same');
+    expect(old(null)).toBe('same');
+    expect(old('1.0.0', strip)).toBe('different');
   });
 
   it('keeps showing a known answer, also while a new read runs: no flicker back to checking', () => {

@@ -17,7 +17,7 @@ const v10 = [
 describe('whatsNewNotice', () => {
   it('notice for an unstamped v1.0 file', () => {
     const notice = whatsNewNotice(v10, 'octo')!;
-    expect(notice).toContain('version 1.0.0; 4 new options');
+    expect(notice).toContain('version 1.0.0; 3 new options');
     expect(notice).toContain(`${PAGE_URL}?user=octo`);
   });
 
@@ -30,7 +30,12 @@ describe('whatsNewNotice', () => {
   });
 
   it('singular for one option', () => {
-    expect(whatsNewNotice(`# better-github-profile setup: 1.2.0\n${v10}`, 'octo')).toContain('1 new option since');
+    expect(whatsNewNotice(`# better-github-profile setup: 1.1.0\n${v10}`, 'octo')).toContain('1 new option since');
+  });
+
+  it('null when only untargeted news is new', () => {
+    expect(whatsNewNotice(`# better-github-profile setup: 1.2.0\n${v10}`, 'octo')).toBeNull();
+    expect(whatsNewNotice(v10.replace('include_forks: true', 'languages_from: authored'), 'octo')).toBeNull();
   });
 
   it('encodes the owner', () => {

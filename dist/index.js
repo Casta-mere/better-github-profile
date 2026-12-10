@@ -21728,6 +21728,9 @@ function highlightsSince(version) {
     (r) => r.highlights.map((highlight) => ({ version: r.version, highlight }))
   );
 }
+function optionsSince(version) {
+  return highlightsSince(version).filter(({ highlight }) => highlight.target);
+}
 
 // src/snippets/workflow.ts
 var DEFAULT_SETUP = {
@@ -22002,7 +22005,7 @@ var PAGE_URL = "https://casta-mere.github.io/better-github-profile/";
 function whatsNewNotice(workflowText, owner) {
   const parsed = parseWorkflow(workflowText, DEFAULT_SETUP);
   if (parsed === null) return null;
-  const n = highlightsSince(parsed.version).length;
+  const n = optionsSince(parsed.version).length;
   if (n === 0) return null;
   return `This workflow was set up with version ${parsed.version}; ${n} new option${n === 1 ? "" : "s"} since. See what's new: ${PAGE_URL}?user=${encodeURIComponent(owner)}`;
 }

@@ -1,4 +1,4 @@
-import { normalizeWorkflow, WORKFLOW_PATH } from '../src/snippets/index';
+import { compareVersions, CURRENT_VERSION, normalizeWorkflow, optionsSince, WORKFLOW_PATH } from '../src/snippets/index';
 import { badBody, fields, get, guard, type Fetch, type Trouble } from './check';
 
 /**
@@ -37,8 +37,12 @@ export function compareWorkflow(current: string, generated: string): 'same' | 'd
   return normalizeWorkflow(current) === normalizeWorkflow(generated) ? 'same' : 'different';
 }
 
-/** What step 2 offers: `checking` (nothing yet), Add (`missing`), Update (`different`), nothing (`same`), or both (`trouble`). */
-export type WorkflowView = 'checking' | 'missing' | 'same' | 'different' | 'trouble';
+/**
+ * What step 2 offers: `checking` (nothing yet), Add (`missing`), Update (`different`, or
+ * `outdated`: the same settings, written by a version older than options added since), nothing
+ * (`same`), or both (`trouble`).
+ */
+export type WorkflowView = 'checking' | 'missing' | 'same' | 'outdated' | 'different' | 'trouble';
 
 export interface WorkflowViewInput {
   /** The last read of the file (kept while a new one runs), a failed repository lookup, or undefined when nothing is known. */
@@ -47,6 +51,8 @@ export interface WorkflowViewInput {
   hasTarget: boolean;
   /** The workflow the page generates now. */
   yaml: string;
+  /** The version that wrote the loaded file (stamped or inferred); null or absent when none was loaded. */
+  fileVersion?: string | null;
 }
 
 /**
@@ -56,10 +62,15 @@ export interface WorkflowViewInput {
  * the same name already exists"). Without a target the links are off anyway, so the step reads
  * as before: `missing`.
  */
-export function workflowView({ file, hasTarget, yaml }: WorkflowViewInput): WorkflowView {
+export function workflowView({ file, hasTarget, yaml, fileVersion = null }: WorkflowViewInput): WorkflowView {
   if (!hasTarget) return 'missing';
   if (file === undefined) return 'checking';
-  if (file.kind === 'found') return compareWorkflow(file.content, yaml);
+  if (file.kind === 'found') {
+    const compared = compareWorkflow(file.content, yaml);
+    // One Update records the new version, so the notice and the tour stop coming back.
+    const old = fileVersion !== null && compareVersions(fileVersion, CURRENT_VERSION) < 0 && optionsSince(fileVersion).length > 0;
+    return compared === 'same' && old ? 'outdated' : compared;
+  }
   return file.kind === 'missing' ? 'missing' : 'trouble';
 }
 

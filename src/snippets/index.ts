@@ -17,6 +17,7 @@ export {
   compareVersions,
   CURRENT_VERSION,
   highlightsSince,
+  optionsSince,
   RELEASES,
   type Highlight,
   type Release,

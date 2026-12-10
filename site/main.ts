@@ -7,6 +7,7 @@ import {
   DEFAULT_SETUP,
   highlightsSince,
   isGitHubUsername,
+  optionsSince,
   outputDirOf,
   parseWorkflow,
   profileRepoLinks,
@@ -363,6 +364,8 @@ const badged = new Set<string>();
 /** Starts the tour when the loaded file is older than the page and this owner hasn't seen it at this version. */
 function maybeStartTour(): void {
   if (loaded === null || loadedFor === null || compareVersions(loaded.version, CURRENT_VERSION) >= 0) return;
+  // Only real options start it; untargeted news alone waits for the replay button, which then isn't offered either.
+  if (optionsSince(loaded.version).length === 0) return;
   let seen: string | null = null;
   try {
     seen = localStorage.getItem(seenKey(loadedFor));
@@ -418,7 +421,7 @@ function textButton(label: string, onClick: () => void, id?: string): HTMLButton
 function renderLoaded(): void {
   const owner = currentOwner();
   if (loaded !== null && owner !== null && owner === loadedFor) {
-    const count = highlightsSince(loaded.version).length;
+    const count = optionsSince(loaded.version).length;
     const parts: (string | Node)[] = [
       ...nodes('loaded.fromWorkflow', { file: code(WORKFLOW_PATH.slice(WORKFLOW_PATH.lastIndexOf('/') + 1)), version: loaded.version }),
     ];
@@ -894,7 +897,9 @@ function renderWorkflowState(): void {
     else offer = { owner, content: file.content };
   }
   const target = repoTarget();
-  const view = workflowView({ file, hasTarget: target !== null, yaml: workflowYaml(setup) });
+  const fileVersion = loaded !== null && owned !== null && owned === loadedFor ? loaded.version : null;
+  const view = workflowView({ file, hasTarget: target !== null, yaml: workflowYaml(setup), fileVersion });
+  if (fileVersion !== null) el('#workflow-version').textContent = fileVersion;
   if (view === 'checking') {
     // Add would hit GitHub's "already exists" if the file is there: wait for the answer.
     const add = el<HTMLAnchorElement>('#workflow-new');

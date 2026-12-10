@@ -57,3 +57,8 @@ export function highlightsSince(version: string): { version: string; highlight: 
     r.highlights.map((highlight) => ({ version: r.version, highlight })),
   );
 }
+
+/** The new options since `version`: the highlights the page can spotlight. Untargeted news isn't an option. */
+export function optionsSince(version: string): { version: string; highlight: Highlight }[] {
+  return highlightsSince(version).filter(({ highlight }) => highlight.target);
+}

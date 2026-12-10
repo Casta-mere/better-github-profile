@@ -1,4 +1,4 @@
-import { DEFAULT_SETUP, highlightsSince, parseWorkflow } from '../snippets/index';
+import { DEFAULT_SETUP, optionsSince, parseWorkflow } from '../snippets/index';
 
 /** The selector page, where the what's-new tour runs. */
 export const PAGE_URL = 'https://casta-mere.github.io/better-github-profile/';
@@ -11,7 +11,7 @@ export const PAGE_URL = 'https://casta-mere.github.io/better-github-profile/';
 export function whatsNewNotice(workflowText: string, owner: string): string | null {
   const parsed = parseWorkflow(workflowText, DEFAULT_SETUP);
   if (parsed === null) return null;
-  const n = highlightsSince(parsed.version).length;
+  const n = optionsSince(parsed.version).length;
   if (n === 0) return null;
   return `This workflow was set up with version ${parsed.version}; ${n} new option${n === 1 ? '' : 's'} since. See what's new: ${PAGE_URL}?user=${encodeURIComponent(owner)}`;
 }
