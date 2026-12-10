@@ -21,3 +21,5 @@ export {
   type Highlight,
   type Release,
 } from './releases';
+export { applyControl } from './state';
+export { inferVersion, parseWorkflow, type ParsedWorkflow } from './parse-workflow';
