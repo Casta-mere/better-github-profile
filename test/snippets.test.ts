@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/render/index';
 import { isGitHubUsername, profileRepoLinks, rawFileUrl, tokenUrl } from '../src/snippets/links';
 import { escapeMarkdownAlt, readmeSnippet } from '../src/snippets/readme';
-import { DEFAULT_SETUP, TOKEN_HELP, WORKFLOW_PATH, workflowYaml, type SetupConfig } from '../src/snippets/workflow';
+import { DEFAULT_SETUP, stampOf, TOKEN_HELP, WORKFLOW_PATH, workflowYaml, type SetupConfig } from '../src/snippets/workflow';
 
 const setup = (over: Partial<SetupConfig>): SetupConfig => ({ ...DEFAULT_SETUP, ...over });
 
@@ -29,6 +29,17 @@ describe('DEFAULT_SETUP', () => {
 });
 
 describe('workflowYaml', () => {
+  it('workflowYaml starts with the stamp', () => {
+    expect(workflowYaml(DEFAULT_SETUP).split('\n')[0]).toBe('# better-github-profile setup: 1.3.0');
+    expect(workflowYaml(DEFAULT_SETUP).split('\n')[1]).toBe('');
+  });
+
+  it('stampOf reads it back', () => {
+    expect(stampOf(workflowYaml(DEFAULT_SETUP))).toBe('1.3.0');
+    expect(stampOf('name: x')).toBeNull();
+    expect(stampOf('  # better-github-profile setup: 1.1.0  \nname: x')).toBe('1.1.0');
+  });
+
   it('default workflow is minimal', () => {
     const y = workflowYaml(DEFAULT_SETUP);
     expect(y).toContain('uses: casta-mere/better-github-profile@v1');

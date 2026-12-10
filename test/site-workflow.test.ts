@@ -107,6 +107,14 @@ describe('compareWorkflow', () => {
     expect(compareWorkflow(native.replace(/\n/g, '  \n').replace(/name: Profile cards/, '$&\t'), native)).toBe('same');
   });
 
+  it('a file differing only in its stamp is the same', () => {
+    expect(compareWorkflow(native.replace('setup: 1.3.0', 'setup: 1.0.0'), native)).toBe('same');
+  });
+
+  it('a file with no stamp but the same body is the same', () => {
+    expect(compareWorkflow(native.split('\n').slice(2).join('\n'), native)).toBe('same');
+  });
+
   it('is different for another theme or set of cards', () => {
     expect(compareWorkflow(native, strip)).toBe('different');
     const overviewOnly = workflowYaml({ ...DEFAULT_SETUP, cards: ['overview'] });

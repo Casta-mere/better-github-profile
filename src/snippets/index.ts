@@ -2,8 +2,11 @@ export { isGitHubUsername, profileRepoLinks, rawFileUrl, tokenUrl, type ProfileR
 export { escapeMarkdownAlt, readmeSnippet } from './readme';
 export {
   DEFAULT_SETUP,
+  normalizeWorkflow,
   outputDirOf,
   selectedCards,
+  STAMP_PREFIX,
+  stampOf,
   TOKEN_HELP,
   WORKFLOW_PATH,
   workflowYaml,

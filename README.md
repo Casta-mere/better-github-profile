@@ -33,6 +33,8 @@ The [selector page](https://casta-mere.github.io/better-github-profile/) preview
 **2. Workflow.** Save this as `.github/workflows/profile-cards.yml`:
 
 ```yaml
+# better-github-profile setup: 1.3.0
+
 name: Profile cards
 
 on:

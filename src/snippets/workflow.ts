@@ -1,4 +1,5 @@
 import { THEMES, type StatKey } from '../render/index';
+import { CURRENT_VERSION } from './releases';
 import type { ThemeName } from '../snapshot/types';
 
 /**
@@ -72,7 +73,34 @@ function yamlValue(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
 
-/** The workflow file. Inputs equal to the Action's defaults are left out. */
+/** The first line of the generated workflow, before the version that wrote it. */
+export const STAMP_PREFIX = '# better-github-profile setup: ';
+
+/** The version on the first line (after trimming) that starts with STAMP_PREFIX, or null. */
+export function stampOf(yaml: string): string | null {
+  for (const line of yaml.split(/\r\n?|\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith(STAMP_PREFIX)) return trimmed.slice(STAMP_PREFIX.length).trim() || null;
+  }
+  return null;
+}
+
+/**
+ * Line endings as `\n`, without trailing whitespace on each line or blank lines at either end,
+ * and without the version stamp: a release alone never makes a workflow differ.
+ */
+export function normalizeWorkflow(yaml: string): string {
+  return yaml
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => !line.trim().startsWith(STAMP_PREFIX))
+    .join('\n')
+    .replace(/^\n+/, '')
+    .trimEnd();
+}
+
+/** The workflow file, stamped with the version that wrote it. Inputs equal to the Action's defaults are left out. */
 export function workflowYaml(c: SetupConfig): string {
   // Values are YAML already: booleans and theme names as-is, free text through yamlValue.
   const inputs: [string, string][] = [];
@@ -95,6 +123,8 @@ export function workflowYaml(c: SetupConfig): string {
   if (!c.telemetry) inputs.push(['telemetry', 'false']);
 
   return [
+    STAMP_PREFIX + CURRENT_VERSION,
+    '',
     'name: Profile cards',
     '',
     'on:',

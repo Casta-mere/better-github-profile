@@ -1,4 +1,4 @@
-import { WORKFLOW_PATH } from '../src/snippets/index';
+import { normalizeWorkflow, WORKFLOW_PATH } from '../src/snippets/index';
 import { badBody, fields, get, guard, type Fetch, type Trouble } from './check';
 
 /**
@@ -32,18 +32,9 @@ export function fetchWorkflowFile(user: string, fetch: Fetch): Promise<WorkflowF
   });
 }
 
-/** Line endings as `\n`, without trailing whitespace on each line or at the end. */
-const normalize = (yaml: string) =>
-  yaml
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .join('\n')
-    .trimEnd();
-
-/** Whether the committed workflow already says what the generated one says, ignoring editor noise. */
+/** Whether the committed workflow already says what the generated one says, ignoring editor noise and the stamp. */
 export function compareWorkflow(current: string, generated: string): 'same' | 'different' {
-  return normalize(current) === normalize(generated) ? 'same' : 'different';
+  return normalizeWorkflow(current) === normalizeWorkflow(generated) ? 'same' : 'different';
 }
 
 /** What step 2 offers: `checking` (nothing yet), Add (`missing`), Update (`different`), nothing (`same`), or both (`trouble`). */
